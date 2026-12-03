@@ -1,0 +1,19 @@
+# Backend (Maven)
+backend/target/
+!backend/.mvn/wrapper/maven-wrapper.properties
+
+# Frontend (Vite)
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Secrete si fisiere locale
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
