@@ -1,55 +1,61 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setUnauthorizedHandler, tokenStore } from './api.js';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { api, getToken, removeToken, saveToken } from './api.js';
 
 const AuthContext = createContext(null);
 
+// tine minte utilizatorul logat si il face disponibil in toate paginile
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(Boolean(tokenStore.get()));
+  const [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => {
-    tokenStore.clear();
-    setUser(null);
-  }, []);
-
-  const refresh = useCallback(async () => {
-    if (!tokenStore.get()) return null;
+  async function refresh() {
     const me = await api.get('/auth/me');
     setUser(me);
-    return me;
+  }
+
+  // la pornire, daca avem token salvat, cerem datele utilizatorului
+  useEffect(() => {
+    if (!getToken()) {
+      setLoading(false);
+      return;
+    }
+    refresh()
+      .catch(() => removeToken())
+      .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    setUnauthorizedHandler(logout);
-    if (tokenStore.get()) {
-      refresh().catch(logout).finally(() => setLoading(false));
-    }
-  }, [logout, refresh]);
-
-  const acceptAuth = useCallback((res) => {
-    tokenStore.set(res.token);
+  async function login(email, password) {
+    const res = await api.post('/auth/login', { email, password });
+    saveToken(res.token);
     setUser(res.user);
     return res.user;
-  }, []);
+  }
 
-  const value = useMemo(() => ({
-    user,
-    loading,
-    login: async (email, password) => acceptAuth(await api.post('/auth/login', { email, password })),
-    register: async (payload) => acceptAuth(await api.post('/auth/register', payload)),
-    logout,
-    refresh,
-  }), [user, loading, acceptAuth, logout, refresh]);
+  async function register(data) {
+    const res = await api.post('/auth/register', data);
+    saveToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  function logout() {
+    removeToken();
+    setUser(null);
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refresh }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
   return useContext(AuthContext);
 }
 
+// pagina principala in functie de rol
 export function homeFor(user) {
-  if (!user) return '/login';
   if (user.role === 'ADMIN') return '/admin';
   if (user.role === 'ORGANIZATOR') return '/org';
   return '/';

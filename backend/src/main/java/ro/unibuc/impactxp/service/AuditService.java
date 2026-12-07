@@ -1,35 +1,29 @@
 package ro.unibuc.impactxp.service;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import ro.unibuc.impactxp.domain.AuditEntry;
-import ro.unibuc.impactxp.repository.AuditRepository;
+import ro.unibuc.impactxp.model.AuditLog;
+import ro.unibuc.impactxp.repository.AuditLogRepository;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 
-/** Raport proiectare 3.1.6: "Toate actiunile sunt logate cu timestamp pentru audit." */
+// salveaza in jurnal actiunile importante (cerut in raportul de proiectare)
 @Service
 public class AuditService {
 
-    private final AuditRepository repository;
-    private final Clock clock;
+    private final AuditLogRepository auditLogRepository;
 
-    public AuditService(AuditRepository repository, Clock clock) {
-        this.repository = repository;
-        this.clock = clock;
+    public AuditService(AuditLogRepository auditLogRepository) {
+        this.auditLogRepository = auditLogRepository;
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     public void log(Integer userId, String action, String entity, Integer entityId, String details) {
-        AuditEntry entry = new AuditEntry();
+        AuditLog entry = new AuditLog();
         entry.setUserId(userId);
         entry.setAction(action);
         entry.setEntity(entity);
         entry.setEntityId(entityId);
         entry.setDetails(details);
-        entry.setCreatedAt(LocalDateTime.now(clock));
-        repository.save(entry);
+        entry.setCreatedAt(LocalDateTime.now());
+        auditLogRepository.save(entry);
     }
 }

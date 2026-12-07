@@ -1,10 +1,7 @@
 package ro.unibuc.impactxp.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import ro.unibuc.impactxp.domain.Notification;
+import ro.unibuc.impactxp.model.Notification;
 
 import java.util.List;
 
@@ -12,9 +9,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Inte
 
     List<Notification> findTop50ByUserIdOrderByCreatedAtDesc(Integer userId);
 
-    long countByUserIdAndReadFalse(Integer userId);
+    List<Notification> findByUserIdAndReadFalse(Integer userId);
 
-    @Modifying
-    @Query("update Notification n set n.read = true where n.user.id = :userId and n.read = false")
-    int markAllRead(@Param("userId") Integer userId);
+    long countByUserIdAndReadFalse(Integer userId);
 }

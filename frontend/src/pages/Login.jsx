@@ -4,39 +4,38 @@ import { homeFor, useAuth } from '../auth.jsx';
 import { ErrorBox } from '../components/ui.jsx';
 import AuthHero from './AuthHero.jsx';
 
-const DEMO = [
-  ['Voluntar', 'andreea@s.unibuc.ro'],
-  ['Organizator', 'asmi@impactxp.ro'],
-  ['Admin', 'admin@impactxp.ro'],
-];
-
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  async function submit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    setBusy(true);
+    setLoading(true);
     setError(null);
     try {
       const user = await login(email, password);
-      navigate(homeFor(user), { replace: true });
+      navigate(homeFor(user));
     } catch (err) {
       setError(err);
-    } finally {
-      setBusy(false);
     }
+    setLoading(false);
+  }
+
+  // completeaza formularul cu un cont de test
+  function fillDemo(demoEmail) {
+    setEmail(demoEmail);
+    setPassword('Parola123!');
   }
 
   return (
     <div className="auth">
       <AuthHero />
       <div className="auth-form">
-        <form onSubmit={submit}>
+        <form onSubmit={handleSubmit}>
           <div>
             <div className="eyebrow">Bine ai revenit</div>
             <h1>Intra in cont</h1>
@@ -49,18 +48,17 @@ export default function Login() {
           <label className="field">Parola
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 8 caractere" required />
           </label>
-          <button className="btn block" disabled={busy}>{busy ? 'Se verifica…' : 'Intra in cont'}</button>
+          <button className="btn block" disabled={loading}>{loading ? 'Se verifica...' : 'Intra in cont'}</button>
           <p className="small muted" style={{ textAlign: 'center' }}>
             Nu ai inca un cont? <Link to="/inregistrare" className="btn link">Inregistreaza-te</Link>
           </p>
           <div className="tiny muted" style={{ textAlign: 'center' }}>
             Conturi demo (parola <code>Parola123!</code>):{' '}
-            {DEMO.map(([label, mail], i) => (
-              <span key={mail}>
-                {i > 0 && ' · '}
-                <button type="button" className="btn link tiny" onClick={() => { setEmail(mail); setPassword('Parola123!'); }}>{label}</button>
-              </span>
-            ))}
+            <button type="button" className="btn link tiny" onClick={() => fillDemo('andreea@s.unibuc.ro')}>Voluntar</button>
+            {' · '}
+            <button type="button" className="btn link tiny" onClick={() => fillDemo('asmi@impactxp.ro')}>Organizator</button>
+            {' · '}
+            <button type="button" className="btn link tiny" onClick={() => fillDemo('admin@impactxp.ro')}>Admin</button>
           </div>
         </form>
       </div>

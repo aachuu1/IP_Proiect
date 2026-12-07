@@ -7,42 +7,49 @@ import AuthHero from './AuthHero.jsx';
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    name: '', email: '', password: '', gdprConsent: false, wantsOrganizer: false,
-    orgName: '', orgDescription: '', membershipProof: '',
-  });
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [gdpr, setGdpr] = useState(false);
+  const [wantsOrganizer, setWantsOrganizer] = useState(false);
+  const [orgName, setOrgName] = useState('');
+  const [orgDescription, setOrgDescription] = useState('');
+  const [proof, setProof] = useState('');
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const [loading, setLoading] = useState(false);
 
-  async function submit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    setBusy(true);
+    setLoading(true);
     setError(null);
+
+    const data = {
+      name,
+      email,
+      password,
+      gdprConsent: gdpr,
+      wantsOrganizer,
+      organization: null,
+    };
+    if (wantsOrganizer) {
+      data.organization = { name: orgName, description: orgDescription, membershipProof: proof };
+    }
+
     try {
-      const user = await register({
-        name: form.name,
-        email: form.email,
-        password: form.password,
-        gdprConsent: form.gdprConsent,
-        wantsOrganizer: form.wantsOrganizer,
-        organization: form.wantsOrganizer
-          ? { name: form.orgName, description: form.orgDescription, membershipProof: form.membershipProof }
-          : null,
-      });
-      navigate(form.wantsOrganizer ? '/profil' : homeFor(user), { replace: true });
+      const user = await register(data);
+      // daca a cerut cont de organizator il ducem in profil unde vede starea cererii
+      navigate(wantsOrganizer ? '/profil' : homeFor(user));
     } catch (err) {
       setError(err);
-    } finally {
-      setBusy(false);
     }
+    setLoading(false);
   }
 
   return (
     <div className="auth">
       <AuthHero />
       <div className="auth-form">
-        <form onSubmit={submit}>
+        <form onSubmit={handleSubmit}>
           <div>
             <div className="eyebrow">Incepe sa faci impact</div>
             <h1>Creeaza-ti contul</h1>
@@ -50,46 +57,49 @@ export default function Register() {
           </div>
           <ErrorBox error={error} />
           <label className="field">Nume complet
-            <input value={form.name} onChange={set('name')} placeholder="ex. Andrei Popescu" required />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Andrei Popescu" required />
             <FieldError error={error} name="name" />
           </label>
           <label className="field">Adresa de email
-            <input type="email" value={form.email} onChange={set('email')} placeholder="nume@s.unibuc.ro" required />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nume@s.unibuc.ro" required />
             <FieldError error={error} name="email" />
           </label>
           <label className="field">Parola
-            <input type="password" value={form.password} onChange={set('password')} placeholder="Minimum 8 caractere" minLength={8} required />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 8 caractere" minLength={8} required />
             <FieldError error={error} name="password" />
           </label>
-          <label className="check">
-            <input type="checkbox" checked={form.gdprConsent} onChange={set('gdprConsent')} />
+
+          <label className="check gdpr">
+            <input type="checkbox" checked={gdpr} onChange={(e) => setGdpr(e.target.checked)} />
             <span>
               Sunt de acord cu prelucrarea datelor personale conform politicii GDPR. Colectam doar numele si email-ul,
               folosite pentru inscrieri, confirmarea orelor si recompense.
             </span>
           </label>
           <FieldError error={error} name="gdprConsent" />
+
           <label className="check">
-            <input type="checkbox" checked={form.wantsOrganizer} onChange={set('wantsOrganizer')} />
+            <input type="checkbox" checked={wantsOrganizer} onChange={(e) => setWantsOrganizer(e.target.checked)} />
             <span>Vreau cont de organizator (necesita aprobarea administratorului)</span>
           </label>
-          {form.wantsOrganizer && (
+
+          {wantsOrganizer && (
             <div className="card stack">
               <label className="field">Organizatia studenteasca
-                <input value={form.orgName} onChange={set('orgName')} placeholder="ex. ASMI" required />
+                <input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="ex. ASMI" required />
                 <FieldError error={error} name="organization.name" />
               </label>
               <label className="field">Descriere (optional)
-                <input value={form.orgDescription} onChange={set('orgDescription')} placeholder="Facultatea, domeniul de activitate" />
+                <input value={orgDescription} onChange={(e) => setOrgDescription(e.target.value)} placeholder="Facultatea, domeniul de activitate" />
               </label>
               <label className="field">Dovada apartenentei
-                <input value={form.membershipProof} onChange={set('membershipProof')} placeholder="ex. rol in organizatie, email institutional" required />
+                <input value={proof} onChange={(e) => setProof(e.target.value)} placeholder="ex. rol in organizatie, email institutional" required />
                 <FieldError error={error} name="organization.membershipProof" />
               </label>
-              <FieldError error={error} name="organizationProvidedWhenRequested" />
             </div>
           )}
-          <button className="btn block" disabled={busy || !form.gdprConsent}>{busy ? 'Se creeaza…' : 'Creeaza cont'}</button>
+
+          <button className="btn block" disabled={loading || !gdpr}>{loading ? 'Se creeaza...' : 'Creeaza cont'}</button>
           <p className="small muted" style={{ textAlign: 'center' }}>
             Ai deja cont? <Link to="/login" className="btn link">Intra in cont</Link>
           </p>

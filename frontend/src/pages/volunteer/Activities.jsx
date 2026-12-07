@@ -1,28 +1,28 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api.js';
 import ActivityCard from '../../components/ActivityCard.jsx';
-import { ErrorBox, Spinner, useLoad } from '../../components/ui.jsx';
+import Icon from '../../components/Icon.jsx';
+import { ErrorBox, Spinner } from '../../components/ui.jsx';
 
-/** Lista activitatilor disponibile: cautare dupa titlu/organizator, filtre cauza si locuri libere (Fig. A5). */
 export default function Activities() {
-  const [q, setQ] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const [activities, setActivities] = useState(null);
+  const [causes, setCauses] = useState([]);
+  const [search, setSearch] = useState('');
   const [causeId, setCauseId] = useState(null);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const causes = useLoad(() => api.get('/causes'));
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q), 250);
-    return () => clearTimeout(t);
-  }, [q]);
+    api.get('/causes').then(setCauses).catch(setError);
+  }, []);
 
-  const { data, error, loading } = useLoad(() => {
-    const params = new URLSearchParams();
-    if (debounced.trim()) params.set('q', debounced.trim());
-    if (causeId) params.set('causeId', causeId);
-    if (onlyAvailable) params.set('onlyAvailable', 'true');
-    return api.get(`/activities?${params}`);
-  }, [debounced, causeId, onlyAvailable]);
+  // reincarcam lista de fiecare data cand se schimba un filtru
+  useEffect(() => {
+    let url = '/activities?onlyAvailable=' + onlyAvailable;
+    if (search.trim()) url += '&q=' + encodeURIComponent(search.trim());
+    if (causeId) url += '&causeId=' + causeId;
+    api.get(url).then(setActivities).catch(setError);
+  }, [search, causeId, onlyAvailable]);
 
   return (
     <>
@@ -32,23 +32,29 @@ export default function Activities() {
           <h1>Activitati cu impact</h1>
         </div>
       </div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cauta dupa titlu sau organizator" />
-      <div className="chips mt-s" style={{ marginBottom: 18 }}>
-        <button type="button" className={`chip ${!causeId ? 'on' : ''}`} onClick={() => setCauseId(null)}>Toate</button>
-        {causes.data?.map((c) => (
-          <button key={c.id} type="button" className={`chip ${causeId === c.id ? 'on' : ''}`} onClick={() => setCauseId(c.id)}>
+      <div className="search">
+        <Icon name="search" />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cauta dupa titlu sau organizator" />
+      </div>
+      <div className="chips mt-s" style={{ marginBottom: 22 }}>
+        <button type="button" className={causeId === null ? 'chip on' : 'chip'} onClick={() => setCauseId(null)}>Toate</button>
+        {causes.map((c) => (
+          <button key={c.id} type="button" className={causeId === c.id ? 'chip on' : 'chip'} onClick={() => setCauseId(c.id)}>
             {c.name}
           </button>
         ))}
-        <button type="button" className={`chip ${onlyAvailable ? 'on' : ''}`} onClick={() => setOnlyAvailable(!onlyAvailable)}>
+        <button type="button" className={onlyAvailable ? 'chip on' : 'chip'} onClick={() => setOnlyAvailable(!onlyAvailable)}>
           Locuri libere
         </button>
       </div>
       <ErrorBox error={error} />
-      {loading && !data ? <Spinner /> : (
+      {!activities && !error && <Spinner />}
+      {activities && (
         <div className="grid grid-3">
-          {data?.length === 0 && <div className="card empty" style={{ gridColumn: '1 / -1' }}>Nicio activitate nu corespunde filtrelor.</div>}
-          {data?.map((a) => <ActivityCard key={a.id} activity={a} />)}
+          {activities.length === 0 && (
+            <div className="card empty" style={{ gridColumn: '1 / -1' }}>Nicio activitate nu corespunde filtrelor.</div>
+          )}
+          {activities.map((a) => <ActivityCard key={a.id} activity={a} />)}
         </div>
       )}
     </>

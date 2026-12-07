@@ -1,18 +1,19 @@
 package ro.unibuc.impactxp.service;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ro.unibuc.impactxp.domain.*;
-import ro.unibuc.impactxp.dto.ActivityDtos.ActivityDetail;
-import ro.unibuc.impactxp.dto.ActivityDtos.MyEnrollmentDto;
+import ro.unibuc.impactxp.dto.ActivityDetailsDto;
+import ro.unibuc.impactxp.dto.MyEnrollmentDto;
 import ro.unibuc.impactxp.exception.ApiException;
+import ro.unibuc.impactxp.model.*;
 import ro.unibuc.impactxp.repository.ActivityRepository;
 import ro.unibuc.impactxp.repository.EnrollmentRepository;
 import ro.unibuc.impactxp.repository.UserRepository;
 import ro.unibuc.impactxp.security.AuthUser;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -23,85 +24,75 @@ public class EnrollmentService {
     private final UserRepository userRepository;
     private final ActivityService activityService;
     private final AuditService auditService;
-    private final Clock clock;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository, ActivityRepository activityRepository,
                              UserRepository userRepository, ActivityService activityService,
-                             AuditService auditService, Clock clock) {
+                             AuditService auditService) {
         this.enrollmentRepository = enrollmentRepository;
         this.activityRepository = activityRepository;
         this.userRepository = userRepository;
         this.activityService = activityService;
         this.auditService = auditService;
-        this.clock = clock;
     }
 
-    /**
-     * Inscriere cu limita de locuri (SA07). Randul activitatii e blocat (SELECT ... FOR UPDATE),
-     * deci verificarea locurilor si inserarea sunt atomice chiar la inscrieri simultane (SP05).
-     * Constrangerea UNIQUE (utilizator, activitate) previne dublurile.
-     */
     @Transactional
-    public ActivityDetail enroll(AuthUser auth, Integer activityId) {
+    public ActivityDetailsDto enroll(AuthUser auth, Integer activityId) {
         if (auth.role() == Role.ADMIN) {
-            throw ApiException.forbidden("Administratorul nu se poate inscrie la activitati.");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Administratorul nu se poate inscrie la activitati.");
         }
+        // activitatea ramane blocata pana la finalul tranzactiei, deci numararea locurilor e corecta
         Activity activity = activityRepository.findByIdForUpdate(activityId)
-                .orElseThrow(() -> ApiException.notFound("Activitatea"));
-        LocalDateTime now = LocalDateTime.now(clock);
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Activitatea nu exista."));
+
         if (activity.getStatus() != ActivityStatus.PUBLICATA) {
-            throw ApiException.conflict("NOT_OPEN", "Activitatea nu este deschisa pentru inscrieri.");
+            throw new ApiException(HttpStatus.CONFLICT, "Activitatea nu este deschisa pentru inscrieri.");
         }
-        if (activity.getEndAt().isBefore(now)) {
-            throw ApiException.conflict("ACTIVITY_ENDED", "Activitatea s-a incheiat.");
+        if (activity.getEndAt().isBefore(LocalDateTime.now())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Activitatea s-a incheiat.");
         }
         if (activity.getOrganization().getUser().getId().equals(auth.id())) {
-            throw ApiException.conflict("OWN_ACTIVITY", "Nu te poti inscrie la propria activitate.");
+            throw new ApiException(HttpStatus.CONFLICT, "Nu te poti inscrie la propria activitate.");
         }
 
         Enrollment enrollment = enrollmentRepository.findByUserIdAndActivityId(auth.id(), activityId).orElse(null);
         if (enrollment != null && enrollment.getStatus() == EnrollmentStatus.ACTIVA) {
-            throw ApiException.conflict("ALREADY_ENROLLED", "Esti deja inscris la aceasta activitate.");
+            throw new ApiException(HttpStatus.CONFLICT, "Esti deja inscris la aceasta activitate.");
         }
         long taken = enrollmentRepository.countByActivityIdAndStatus(activityId, EnrollmentStatus.ACTIVA);
         if (taken >= activity.getSeats()) {
-            throw ApiException.conflict("NO_SEATS", "Nu mai sunt locuri disponibile.");
+            throw new ApiException(HttpStatus.CONFLICT, "Nu mai sunt locuri disponibile.");
         }
 
+        // daca s-a mai inscris si a anulat, refolosim inscrierea veche
         if (enrollment == null) {
             enrollment = new Enrollment();
-            enrollment.setUser(userRepository.getReferenceById(auth.id()));
+            enrollment.setUser(userRepository.findById(auth.id()).orElseThrow());
             enrollment.setActivity(activity);
         }
         enrollment.setStatus(EnrollmentStatus.ACTIVA);
-        enrollment.setEnrolledAt(now);
+        enrollment.setEnrolledAt(LocalDateTime.now());
         enrollmentRepository.save(enrollment);
+
         auditService.log(auth.id(), "INSCRIERE", "INSCRIERE", enrollment.getId(), "activitate " + activityId);
-        return activityService.details(auth, activityId);
+        return activityService.getDetails(auth, activityId);
     }
 
-    /** Anularea inscrierii elibereaza locul (SA08). Nu se poate anula dupa check-in. */
     @Transactional
-    public ActivityDetail cancel(AuthUser auth, Integer activityId) {
-        Enrollment enrollment = enrollmentRepository.findByUserIdAndActivityId(auth.id(), activityId)
-                .filter(e -> e.getStatus() == EnrollmentStatus.ACTIVA)
-                .orElseThrow(() -> ApiException.notFound("Inscrierea"));
-        ensureCancellable(enrollment);
+    public ActivityDetailsDto cancel(AuthUser auth, Integer activityId) {
+        Enrollment enrollment = enrollmentRepository.findByUserIdAndActivityId(auth.id(), activityId).orElse(null);
+        if (enrollment == null || enrollment.getStatus() != EnrollmentStatus.ACTIVA) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Nu esti inscris la aceasta activitate.");
+        }
         enrollment.setStatus(EnrollmentStatus.ANULATA);
         auditService.log(auth.id(), "ANULARE_INSCRIERE", "INSCRIERE", enrollment.getId(), "activitate " + activityId);
-        return activityService.details(auth, activityId);
+        return activityService.getDetails(auth, activityId);
     }
 
-    /** Punct de extensie: fluxul de prezenta interzice anularea dupa check-in. */
-    protected void ensureCancellable(Enrollment enrollment) {
-        // Implementat in Sprint 3 odata cu prezentele.
-    }
-
-    @Transactional(readOnly = true)
-    public List<MyEnrollmentDto> myEnrollments(AuthUser auth) {
-        return enrollmentRepository.findByUserIdAndStatusOrderByEnrolledAtDesc(auth.id(), EnrollmentStatus.ACTIVA)
-                .stream()
-                .map(e -> new MyEnrollmentDto(e.getId(), e.getEnrolledAt(), activityService.toSummary(e.getActivity())))
-                .toList();
+    public List<MyEnrollmentDto> getMyEnrollments(AuthUser auth) {
+        List<MyEnrollmentDto> result = new ArrayList<>();
+        for (Enrollment e : enrollmentRepository.findByUserIdAndStatusOrderByEnrolledAtDesc(auth.id(), EnrollmentStatus.ACTIVA)) {
+            result.add(new MyEnrollmentDto(e.getId(), e.getEnrolledAt(), activityService.toDto(e.getActivity())));
+        }
+        return result;
     }
 }

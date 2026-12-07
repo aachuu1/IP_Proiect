@@ -1,16 +1,24 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { ErrorBox, Spinner, useLoad } from '../components/ui.jsx';
+import Icon from '../components/Icon.jsx';
+import { ErrorBox, Spinner } from '../components/ui.jsx';
 import { fmtDateTime } from '../format.js';
 
-const ICONS = { XP: 'XP', NIVEL: 'N', INSIGNA: 'I', CERTIFICAT: 'C', CONT_ORGANIZATOR: 'O' };
-
 export default function Notifications() {
-  const { data, error, loading } = useLoad(() => api.get('/notifications'));
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (data?.unread > 0) api.post('/notifications/read-all').catch(() => {});
-  }, [data]);
+    api.get('/notifications')
+      .then((res) => {
+        setData(res);
+        // dupa ce le-a vazut le marcam ca citite
+        if (res.unread > 0) {
+          api.post('/notifications/read-all');
+        }
+      })
+      .catch(setError);
+  }, []);
 
   return (
     <>
@@ -18,20 +26,23 @@ export default function Notifications() {
         <div>
           <div className="eyebrow">Ramai la curent</div>
           <h1>Notificari</h1>
+          {data && <p className="sub">{data.unread} necitite</p>}
         </div>
       </div>
       <ErrorBox error={error} />
-      {loading && !data ? <Spinner /> : (
+      {!data && !error && <Spinner />}
+      {data && (
         <div className="stack" style={{ maxWidth: 720 }}>
-          {data?.items.length === 0 && <div className="card empty">Nu ai notificari inca.</div>}
-          {data?.items.map((n) => (
-            <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`}>
-              <div className="avatar" style={{ background: '#fff', border: '1px solid var(--line)' }}>{ICONS[n.type] || 'i'}</div>
+          {data.items.length === 0 && <div className="card empty">Nu ai notificari inca.</div>}
+          {data.items.map((n) => (
+            <div key={n.id} className={n.read ? 'notif' : 'notif unread'}>
+              <div className="icon-square"><Icon name="bell" size={16} /></div>
               <div>
                 <strong>{n.title}</strong>
                 <p className="small">{n.message}</p>
                 <p className="tiny muted mt-s">{fmtDateTime(n.createdAt)}</p>
               </div>
+              {!n.read && <span className="dot" />}
             </div>
           ))}
         </div>
