@@ -1,34 +1,36 @@
-import { useCallback, useEffect, useState } from 'react';
+// componente mici folosite in mai multe pagini
 
 export function ErrorBox({ error }) {
   if (!error) return null;
-  return <div className="alert error">{error.message || String(error)}</div>;
+  return <div className="alert error">{error.message}</div>;
 }
 
+// mesajul de eroare pentru un camp din formular (vine de la validarea din backend)
 export function FieldError({ error, name }) {
-  const msg = error?.fields?.[name];
-  return msg ? <span className="field-error">{msg}</span> : null;
+  if (!error || !error.fields || !error.fields[name]) return null;
+  return <span className="field-error">{error.fields[name]}</span>;
 }
 
-export function Spinner({ label = 'Se incarca…' }) {
-  return <div className="spinner">{label}</div>;
+export function Spinner() {
+  return <div className="spinner">Se incarca...</div>;
 }
 
 export function CauseTag({ cause }) {
   if (!cause) return null;
   return (
-    <span className="tag" style={{ background: `${cause.color}1A`, color: cause.color }}>
+    <span className="tag" style={{ background: cause.color + '1A', color: cause.color }}>
       {cause.name}
     </span>
   );
 }
 
 export function Avatar({ name }) {
-  const initials = (name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+  const parts = (name || '').split(' ').filter((p) => p);
+  const initials = parts.slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   return <div className="avatar">{initials}</div>;
 }
 
-const ACTIVITY_STATUS = {
+const STATUS_LABELS = {
   CIORNA: ['Ciorna', 'gray'],
   PUBLICATA: ['Publicata', 'green'],
   FINALIZATA: ['Finalizata', 'violet'],
@@ -36,31 +38,9 @@ const ACTIVITY_STATUS = {
 };
 
 export function ActivityStatus({ activity }) {
-  if (activity.inProgress) return <span className="status amber">In desfasurare</span>;
-  const [label, color] = ACTIVITY_STATUS[activity.status] || [activity.status, 'gray'];
-  return <span className={`status ${color}`}>{label}</span>;
-}
-
-/** Incarca date asincron, cu stare de loading/eroare si reincarcare manuala. */
-export function useLoad(loader, deps = []) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const run = useCallback(loader, deps);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await run());
-      setError(null);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setLoading(false);
-    }
-  }, [run]);
-
-  useEffect(() => { reload(); }, [reload]);
-  return { data, setData, error, loading, reload };
+  if (activity.inProgress) {
+    return <span className="status amber">In desfasurare</span>;
+  }
+  const [label, color] = STATUS_LABELS[activity.status];
+  return <span className={'status ' + color}>{label}</span>;
 }

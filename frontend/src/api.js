@@ -1,50 +1,60 @@
-// Client REST pentru backend-ul Spring Boot. Token-ul JWT se pastreaza in localStorage.
-const TOKEN_KEY = 'impactxp_token';
+// functii pentru apelurile catre backend; tokenul JWT il tinem in localStorage
 
-export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (t) => localStorage.setItem(TOKEN_KEY, t),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
-};
-
-export class ApiError extends Error {
-  constructor(status, code, message, fields) {
-    super(message);
-    this.status = status;
-    this.code = code;
-    this.fields = fields || {};
-  }
+export function getToken() {
+  return localStorage.getItem('token');
 }
 
-let onUnauthorized = () => {};
-export function setUnauthorizedHandler(fn) {
-  onUnauthorized = fn;
+export function saveToken(token) {
+  localStorage.setItem('token', token);
 }
 
-async function request(method, path, body) {
+export function removeToken() {
+  localStorage.removeItem('token');
+}
+
+async function request(method, url, body) {
   const headers = { 'Content-Type': 'application/json' };
-  const token = tokenStore.get();
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const token = getToken();
+  if (token) {
+    headers.Authorization = 'Bearer ' + token;
+  }
+
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch('/api' + url, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Serverul nu poate fi contactat. Verifica conexiunea la internet.');
+    throw new Error('Serverul nu poate fi contactat.');
   }
-  if (res.status === 204) return null;
-  const text = await res.text();
+
+  // tokenul a expirat -> trimitem utilizatorul la login
+  if (res.status === 401 && token) {
+    removeToken();
+    window.location.href = '/login';
+  }
+
   let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  try {
+    data = await res.json();
+  } catch {
+    // raspuns fara continut (ex. 204)
+  }
+
   if (!res.ok) {
-    if (res.status === 401 && token) onUnauthorized();
-    throw new ApiError(res.status, data?.code || 'ERROR', data?.message || 'A aparut o eroare.', data?.fields);
+    const error = new Error(data?.message || 'A aparut o eroare.');
+    error.status = res.status;
+    error.fields = data?.fields || {};
+    throw error;
   }
   return data;
 }
 
 export const api = {
-  get: (p) => request('GET', p),
-  post: (p, b) => request('POST', p, b),
-  put: (p, b) => request('PUT', p, b),
-  del: (p) => request('DELETE', p),
+  get: (url) => request('GET', url),
+  post: (url, body) => request('POST', url, body),
+  put: (url, body) => request('PUT', url, body),
+  del: (url) => request('DELETE', url),
 };

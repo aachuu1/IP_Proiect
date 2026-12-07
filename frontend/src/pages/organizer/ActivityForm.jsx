@@ -1,128 +1,168 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api.js';
-import { ErrorBox, FieldError, Spinner, useLoad } from '../../components/ui.jsx';
+import { ErrorBox, FieldError, Spinner } from '../../components/ui.jsx';
 import { toInputValue } from '../../format.js';
 
-const EMPTY = { title: '', description: '', causeId: '', location: '', startAt: '', endAt: '', seats: 20, requirements: '', contact: '' };
+const EMPTY_FORM = {
+  title: '',
+  description: '',
+  causeId: '',
+  location: '',
+  startAt: '',
+  endAt: '',
+  seats: 20,
+  requirements: '',
+  contact: '',
+};
 
-/** Creare / editare activitate (Fig. A14): "Salveaza ciorna" sau "Publica activitatea". */
+// aceeasi pagina e folosita si pentru activitate noua si pentru editare
 export default function ActivityForm() {
   const { id } = useParams();
-  const editing = Boolean(id);
+  const isEdit = id !== undefined;
   const navigate = useNavigate();
-  const causes = useLoad(() => api.get('/causes'));
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(EMPTY_FORM);
   const [status, setStatus] = useState(null);
-  const [loading, setLoading] = useState(editing);
+  const [causes, setCauses] = useState([]);
+  const [loadingPage, setLoadingPage] = useState(isEdit);
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!editing) return;
-    api.get(`/activities/${id}`).then((d) => {
-      const s = d.summary;
-      setStatus(s.status);
-      setForm({
-        title: s.title, description: d.description, causeId: s.cause.id, location: s.location,
-        startAt: toInputValue(s.startAt), endAt: toInputValue(s.endAt), seats: s.seats,
-        requirements: d.requirements || '', contact: d.contact || '',
-      });
-    }).catch(setError).finally(() => setLoading(false));
-  }, [editing, id]);
+    api.get('/causes').then(setCauses).catch(setError);
+  }, []);
+
+  // la editare completam formularul cu datele activitatii
+  useEffect(() => {
+    if (!isEdit) return;
+    api.get('/activities/' + id)
+      .then((data) => {
+        const a = data.summary;
+        setStatus(a.status);
+        setForm({
+          title: a.title,
+          description: data.description,
+          causeId: a.cause.id,
+          location: a.location,
+          startAt: toInputValue(a.startAt),
+          endAt: toInputValue(a.endAt),
+          seats: a.seats,
+          requirements: data.requirements || '',
+          contact: data.contact || '',
+        });
+      })
+      .catch(setError)
+      .finally(() => setLoadingPage(false));
+  }, [id, isEdit]);
+
+  function handleChange(e) {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  }
 
   async function save(publish) {
-    setBusy(true);
+    setSaving(true);
     setError(null);
-    const body = { ...form, causeId: form.causeId ? Number(form.causeId) : null, seats: Number(form.seats), publish };
+    const body = {
+      ...form,
+      causeId: form.causeId ? Number(form.causeId) : null,
+      seats: Number(form.seats),
+      publish: publish,
+    };
     try {
-      const res = editing ? await api.put(`/activities/${id}`, body) : await api.post('/activities', body);
-      navigate(`/activitati/${res.summary.id}`);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
+      let result;
+      if (isEdit) {
+        result = await api.put('/activities/' + id, body);
+      } else {
+        result = await api.post('/activities', body);
+      }
+      navigate('/activitati/' + result.summary.id);
+    } catch (err) {
+      setError(err);
+      setSaving(false);
     }
   }
 
   async function cancelActivity() {
     if (!window.confirm('Sigur anulezi activitatea? Voluntarii inscrisi nu vor mai putea participa.')) return;
-    setBusy(true);
     try {
-      await api.post(`/activities/${id}/cancel`);
+      await api.post('/activities/' + id + '/cancel');
       navigate('/org');
-    } catch (e) {
-      setError(e);
-      setBusy(false);
+    } catch (err) {
+      setError(err);
     }
   }
 
-  if (loading) return <Spinner />;
+  if (loadingPage) return <Spinner />;
+
+  const isDraft = !isEdit || status === 'CIORNA';
+
   return (
     <div style={{ maxWidth: 860 }}>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Activitati / {editing ? 'Editeaza' : 'Noua'}</div>
-          <h1>{editing ? form.title : 'Activitate noua'}</h1>
-          <p className="sub">{editing && status !== 'CIORNA' ? 'Modificarile vor fi vizibile imediat dupa salvare.' : 'Salveaz-o ca ciorna sau public-o direct.'}</p>
+          <div className="eyebrow">Activitati / {isEdit ? 'Editeaza' : 'Noua'}</div>
+          <h1>{isEdit ? form.title : 'Activitate noua'}</h1>
+          <p className="sub">{isDraft ? 'Salveaz-o ca ciorna sau public-o direct.' : 'Modificarile vor fi vizibile imediat dupa salvare.'}</p>
         </div>
       </div>
+
       <form className="card stack" onSubmit={(e) => { e.preventDefault(); save(true); }}>
         <ErrorBox error={error} />
         <label className="field">Titlul activitatii
-          <input value={form.title} onChange={set('title')} required maxLength={200} />
+          <input name="title" value={form.title} onChange={handleChange} required />
           <FieldError error={error} name="title" />
         </label>
         <label className="field">Descriere
-          <textarea value={form.description} onChange={set('description')} required />
+          <textarea name="description" value={form.description} onChange={handleChange} required />
           <FieldError error={error} name="description" />
         </label>
         <div className="grid grid-2">
           <label className="field">Cauza
-            <select value={form.causeId} onChange={set('causeId')} required>
+            <select name="causeId" value={form.causeId} onChange={handleChange} required>
               <option value="">Alege cauza</option>
-              {causes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {causes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <FieldError error={error} name="causeId" />
           </label>
           <label className="field">Locatie
-            <input value={form.location} onChange={set('location')} required />
+            <input name="location" value={form.location} onChange={handleChange} required />
             <FieldError error={error} name="location" />
           </label>
         </div>
         <div className="grid grid-3">
           <label className="field">Incepe la
-            <input type="datetime-local" value={form.startAt} onChange={set('startAt')} required />
+            <input type="datetime-local" name="startAt" value={form.startAt} onChange={handleChange} required />
             <FieldError error={error} name="startAt" />
           </label>
           <label className="field">Se incheie la
-            <input type="datetime-local" value={form.endAt} onChange={set('endAt')} required />
+            <input type="datetime-local" name="endAt" value={form.endAt} onChange={handleChange} required />
             <FieldError error={error} name="endAt" />
           </label>
           <label className="field">Numar de locuri
-            <input type="number" min={1} max={1000} value={form.seats} onChange={set('seats')} required />
+            <input type="number" min={1} name="seats" value={form.seats} onChange={handleChange} required />
             <FieldError error={error} name="seats" />
           </label>
         </div>
-        <FieldError error={error} name="intervalValid" />
         <div className="grid grid-2">
           <label className="field">Cerinte
-            <input value={form.requirements} onChange={set('requirements')} placeholder="ex. incaltaminte comoda, apa" />
+            <input name="requirements" value={form.requirements} onChange={handleChange} placeholder="ex. incaltaminte comoda, apa" />
           </label>
           <label className="field">Contact
-            <input value={form.contact} onChange={set('contact')} placeholder="ex. voluntariat@asmi.ro" />
+            <input name="contact" value={form.contact} onChange={handleChange} placeholder="ex. voluntariat@asmi.ro" />
           </label>
         </div>
+
         <div className="row between mt">
-          {editing && status !== 'ANULATA' ? (
-            <button type="button" className="btn link" style={{ color: 'var(--red)' }} onClick={cancelActivity} disabled={busy}>Anuleaza activitatea</button>
+          {isEdit && status !== 'ANULATA' ? (
+            <button type="button" className="btn link" style={{ color: 'var(--red)' }} onClick={cancelActivity} disabled={saving}>
+              Anuleaza activitatea
+            </button>
           ) : <span />}
           <div className="row">
-            {(!editing || status === 'CIORNA') && (
-              <button type="button" className="btn ghost" onClick={() => save(false)} disabled={busy}>Salveaza ciorna</button>
+            {isDraft && (
+              <button type="button" className="btn ghost" onClick={() => save(false)} disabled={saving}>Salveaza ciorna</button>
             )}
-            <button className="btn green" disabled={busy}>{editing && status !== 'CIORNA' ? 'Salveaza modificarile' : 'Publica activitatea'}</button>
+            <button className="btn green" disabled={saving}>{isDraft ? 'Publica activitatea' : 'Salveaza modificarile'}</button>
           </div>
         </div>
       </form>

@@ -1,48 +1,58 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api.js';
-import { Avatar, ErrorBox, Spinner, useLoad } from '../../components/ui.jsx';
+import { Avatar, ErrorBox, Spinner } from '../../components/ui.jsx';
 import { fmtDateTime, fmtTime } from '../../format.js';
 import QrPanel from './QrPanel.jsx';
 
-/** Gestionare activitate in desfasurare (Fig. A15): generare QR + lista inscrisilor. */
+// pagina organizatorului din timpul activitatii: codul QR + lista voluntarilor inscrisi
 export default function LiveActivity() {
   const { id } = useParams();
-  const activity = useLoad(() => api.get(`/activities/${id}`), [id]);
-  const enrollments = useLoad(() => api.get(`/activities/${id}/enrollments`), [id]);
+  const [activity, setActivity] = useState(null);
+  const [enrollments, setEnrollments] = useState([]);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    const t = setInterval(enrollments.reload, 10000);
-    return () => clearInterval(t);
-  }, [enrollments.reload]);
+    api.get('/activities/' + id).then((data) => setActivity(data.summary)).catch(setError);
 
-  if (activity.loading && !activity.data) return <Spinner />;
-  if (activity.error) return <ErrorBox error={activity.error} />;
-  const a = activity.data.summary;
+    function loadEnrollments() {
+      api.get('/activities/' + id + '/enrollments').then(setEnrollments).catch(setError);
+    }
+    loadEnrollments();
+    // lista se reincarca la 10 secunde ca sa apara inscrierile noi
+    const interval = setInterval(loadEnrollments, 10000);
+    return () => clearInterval(interval);
+  }, [id]);
+
+  if (error) return <ErrorBox error={error} />;
+  if (!activity) return <Spinner />;
 
   return (
     <>
       <div className="page-head">
         <div>
-          {a.inProgress ? <div className="eyebrow" style={{ color: 'var(--red)' }}>In desfasurare</div> : <div className="eyebrow">Activitate</div>}
-          <h1>{a.title}</h1>
-          <p className="sub">{fmtDateTime(a.startAt)} – {fmtTime(a.endAt)} · {a.enrolledCount} voluntari inscrisi</p>
+          {activity.inProgress
+            ? <div className="eyebrow" style={{ color: 'var(--red)' }}>In desfasurare</div>
+            : <div className="eyebrow">Activitate</div>}
+          <h1>{activity.title}</h1>
+          <p className="sub">{fmtDateTime(activity.startAt)} - {fmtTime(activity.endAt)} · {activity.enrolledCount} voluntari inscrisi</p>
         </div>
-        <Link className="btn ghost" to={`/activitati/${id}`}>Detalii activitate</Link>
+        <Link className="btn ghost" to={'/activitati/' + id}>Detalii activitate</Link>
       </div>
+
       <div className="live">
-        <QrPanel activityId={id} inProgress={a.inProgress} />
-        <div className="card">
-          <div className="row between">
+        <QrPanel activityId={id} inProgress={activity.inProgress} />
+        <div className="list">
+          <div className="list-head row between">
             <div>
               <h3>Voluntari inscrisi</h3>
-              <p className="tiny muted">{enrollments.data?.length ?? 0} din {a.seats} locuri</p>
+              <p className="tiny muted">{enrollments.length} din {activity.seats} locuri</p>
             </div>
+            {activity.inProgress && <span className="status green">Live</span>}
           </div>
-          <ErrorBox error={enrollments.error} />
-          <div className="mt-s">
-            {enrollments.data?.length === 0 && <p className="empty">Niciun voluntar inscris inca.</p>}
-            {enrollments.data?.map((e) => (
+          <div>
+            {enrollments.length === 0 && <p className="empty">Niciun voluntar inscris inca.</p>}
+            {enrollments.map((e) => (
               <div key={e.enrollmentId} className="person">
                 <Avatar name={e.userName} />
                 <div style={{ flex: 1 }}>

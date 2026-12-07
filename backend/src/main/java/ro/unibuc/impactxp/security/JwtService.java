@@ -1,59 +1,48 @@
 package ro.unibuc.impactxp.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import ro.unibuc.impactxp.config.AppProperties;
-import ro.unibuc.impactxp.domain.Role;
-import ro.unibuc.impactxp.domain.User;
+import ro.unibuc.impactxp.model.User;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Instant;
 import java.util.Date;
-import java.util.Optional;
 
 @Service
 public class JwtService {
 
-    private final SecretKey key;
-    private final long expirationMinutes;
-    private final Clock clock;
+    @Value("${jwt.secret}")
+    private String secret;
 
-    public JwtService(AppProperties props, Clock clock) {
-        byte[] secret = props.jwt().secret().getBytes(StandardCharsets.UTF_8);
-        if (secret.length < 32) {
-            throw new IllegalStateException("app.jwt.secret trebuie sa aiba cel putin 32 de caractere");
-        }
-        this.key = Keys.hmacShaKeyFor(secret);
-        this.expirationMinutes = props.jwt().expirationMinutes();
-        this.clock = clock;
+    @Value("${jwt.expiration-minutes}")
+    private long expirationMinutes;
+
+    private SecretKey getKey() {
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generate(User user) {
-        Instant now = clock.instant();
+    public String generateToken(User user) {
+        Date now = new Date();
+        Date expiration = new Date(now.getTime() + expirationMinutes * 60 * 1000);
         return Jwts.builder()
                 .subject(String.valueOf(user.getId()))
-                .claim("email", user.getEmail())
                 .claim("role", user.getRole().name())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(expirationMinutes * 60)))
-                .signWith(key)
+                .issuedAt(now)
+                .expiration(expiration)
+                .signWith(getKey())
                 .compact();
     }
 
-    public Optional<AuthUser> parse(String token) {
+    // intoarce id-ul utilizatorului din token sau null daca tokenul e invalid / expirat
+    public Integer getUserId(String token) {
         try {
-            Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
-            return Optional.of(new AuthUser(
-                    Integer.valueOf(claims.getSubject()),
-                    claims.get("email", String.class),
-                    Role.valueOf(claims.get("role", String.class))));
-        } catch (JwtException | IllegalArgumentException e) {
-            return Optional.empty();
+            String subject = Jwts.parser().verifyWith(getKey()).build()
+                    .parseSignedClaims(token).getPayload().getSubject();
+            return Integer.valueOf(subject);
+        } catch (Exception e) {
+            return null;
         }
     }
 }

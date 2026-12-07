@@ -21,7 +21,7 @@
         <java.version>21</java.version>
         <jjwt.version>0.12.6</jjwt.version>
         <zxing.version>3.5.3</zxing.version>
-        <!-- compatibil cu JDK 25 (cel instalat de IntelliJ); codul tinteste Java 21 -->
+        <!-- versiune mai noua ca sa mearga si cu JDK 25 -->
         <lombok.version>1.18.42</lombok.version>
     </properties>
 

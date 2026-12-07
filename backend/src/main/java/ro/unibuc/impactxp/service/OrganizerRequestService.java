@@ -1,26 +1,23 @@
 package ro.unibuc.impactxp.service;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ro.unibuc.impactxp.domain.Organization;
-import ro.unibuc.impactxp.domain.OrganizationStatus;
-import ro.unibuc.impactxp.domain.Role;
-import ro.unibuc.impactxp.domain.User;
-import ro.unibuc.impactxp.dto.OrganizationDtos.OrganizationDto;
-import ro.unibuc.impactxp.dto.OrganizationDtos.OrganizerRequestPayload;
+import ro.unibuc.impactxp.dto.OrganizationDto;
+import ro.unibuc.impactxp.dto.OrganizerRequest;
 import ro.unibuc.impactxp.exception.ApiException;
+import ro.unibuc.impactxp.model.Organization;
+import ro.unibuc.impactxp.model.OrganizationStatus;
+import ro.unibuc.impactxp.model.Role;
+import ro.unibuc.impactxp.model.User;
 import ro.unibuc.impactxp.repository.OrganizationRepository;
 import ro.unibuc.impactxp.repository.UserRepository;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Fluxul contului de organizator (diagrama de stari 8.3, SP04):
- * Voluntar -> Cerere in asteptare -> (aprobare) Cont organizator | (respingere) Cerere respinsa -> retrimitere;
- * Cont organizator -> (revocare) Voluntar.
- */
+// cererile de cont de organizator: trimitere de catre voluntar, aprobare/respingere/revocare de catre admin
 @Service
 public class OrganizerRequestService {
 
@@ -28,103 +25,109 @@ public class OrganizerRequestService {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final NotificationService notificationService;
-    private final Clock clock;
 
     public OrganizerRequestService(OrganizationRepository organizationRepository, UserRepository userRepository,
-                                   AuditService auditService, NotificationService notificationService, Clock clock) {
+                                   AuditService auditService, NotificationService notificationService) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.notificationService = notificationService;
-        this.clock = clock;
     }
 
-    /** Trimite o cerere noua sau retrimite una respinsa/revocata. */
+    // cerere noua sau retrimitere dupa ce a fost respinsa
     @Transactional
-    public OrganizationDto submit(User user, OrganizerRequestPayload payload) {
+    public OrganizationDto submit(User user, OrganizerRequest request) {
         if (user.getRole() == Role.ADMIN) {
-            throw ApiException.badRequest("INVALID_ROLE", "Administratorul nu poate solicita cont de organizator.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Administratorul nu poate cere cont de organizator.");
         }
         Organization org = organizationRepository.findByUserId(user.getId()).orElse(null);
-        if (org != null) {
-            if (org.getStatus() == OrganizationStatus.IN_ASTEPTARE) {
-                throw ApiException.conflict("REQUEST_PENDING", "Ai deja o cerere in asteptare.");
-            }
-            if (org.getStatus() == OrganizationStatus.APROBATA) {
-                throw ApiException.conflict("ALREADY_ORGANIZER", "Contul tau de organizator este deja aprobat.");
-            }
-        } else {
+        if (org == null) {
             org = new Organization();
             org.setUser(user);
+        } else if (org.getStatus() == OrganizationStatus.IN_ASTEPTARE) {
+            throw new ApiException(HttpStatus.CONFLICT, "Ai deja o cerere in asteptare.");
+        } else if (org.getStatus() == OrganizationStatus.APROBATA) {
+            throw new ApiException(HttpStatus.CONFLICT, "Contul tau de organizator este deja aprobat.");
         }
-        boolean resubmit = org.getId() != null;
-        org.setName(payload.name().trim());
-        org.setDescription(payload.description());
-        org.setMembershipProof(payload.membershipProof().trim());
+
+        org.setName(request.name().trim());
+        org.setDescription(request.description());
+        org.setMembershipProof(request.membershipProof().trim());
         org.setStatus(OrganizationStatus.IN_ASTEPTARE);
-        org.setRequestedAt(LocalDateTime.now(clock));
+        org.setRequestedAt(LocalDateTime.now());
         organizationRepository.save(org);
-        auditService.log(user.getId(), resubmit ? "RETRIMITERE_CERERE_ORGANIZATOR" : "CERERE_ORGANIZATOR",
-                "ORGANIZATIE", org.getId(), org.getName());
+
+        auditService.log(user.getId(), "CERERE_ORGANIZATOR", "ORGANIZATIE", org.getId(), org.getName());
         return OrganizationDto.from(org);
     }
 
     @Transactional
-    public OrganizationDto submit(Integer userId, OrganizerRequestPayload payload) {
-        User user = userRepository.findById(userId).orElseThrow(() -> ApiException.notFound("Utilizatorul"));
-        return submit(user, payload);
+    public OrganizationDto submit(Integer userId, OrganizerRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Utilizatorul nu exista."));
+        return submit(user, request);
     }
 
-    @Transactional(readOnly = true)
-    public List<OrganizationDto> list(OrganizationStatus status) {
-        List<Organization> orgs = status == null
-                ? organizationRepository.findAllByOrderByRequestedAtDesc()
-                : organizationRepository.findByStatusOrderByRequestedAtAsc(status);
-        return orgs.stream().map(OrganizationDto::from).toList();
+    public List<OrganizationDto> getRequests(OrganizationStatus status) {
+        List<Organization> orgs;
+        if (status == null) {
+            orgs = organizationRepository.findAllByOrderByRequestedAtDesc();
+        } else {
+            orgs = organizationRepository.findByStatusOrderByRequestedAtAsc(status);
+        }
+        List<OrganizationDto> result = new ArrayList<>();
+        for (Organization org : orgs) {
+            result.add(OrganizationDto.from(org));
+        }
+        return result;
     }
 
     @Transactional
-    public OrganizationDto approve(Integer adminId, Integer organizationId) {
-        Organization org = load(organizationId);
-        requireStatus(org, OrganizationStatus.IN_ASTEPTARE, "Doar cererile in asteptare pot fi aprobate.");
+    public OrganizationDto approve(Integer adminId, Integer orgId) {
+        Organization org = findOrganization(orgId);
+        if (org.getStatus() != OrganizationStatus.IN_ASTEPTARE) {
+            throw new ApiException(HttpStatus.CONFLICT, "Doar cererile in asteptare pot fi aprobate.");
+        }
         org.setStatus(OrganizationStatus.APROBATA);
         org.getUser().setRole(Role.ORGANIZATOR);
+
         auditService.log(adminId, "APROBARE_ORGANIZATOR", "ORGANIZATIE", org.getId(), org.getName());
-        notificationService.notify(org.getUser(), "CONT_ORGANIZATOR", "Cont de organizator aprobat",
+        notificationService.send(org.getUser(), "CONT_ORGANIZATOR", "Cont de organizator aprobat",
                 "Cererea pentru " + org.getName() + " a fost aprobata. Poti publica activitati.");
         return OrganizationDto.from(org);
     }
 
     @Transactional
-    public OrganizationDto reject(Integer adminId, Integer organizationId) {
-        Organization org = load(organizationId);
-        requireStatus(org, OrganizationStatus.IN_ASTEPTARE, "Doar cererile in asteptare pot fi respinse.");
+    public OrganizationDto reject(Integer adminId, Integer orgId) {
+        Organization org = findOrganization(orgId);
+        if (org.getStatus() != OrganizationStatus.IN_ASTEPTARE) {
+            throw new ApiException(HttpStatus.CONFLICT, "Doar cererile in asteptare pot fi respinse.");
+        }
         org.setStatus(OrganizationStatus.RESPINSA);
+
         auditService.log(adminId, "RESPINGERE_ORGANIZATOR", "ORGANIZATIE", org.getId(), org.getName());
-        notificationService.notify(org.getUser(), "CONT_ORGANIZATOR", "Cerere de organizator respinsa",
+        notificationService.send(org.getUser(), "CONT_ORGANIZATOR", "Cerere de organizator respinsa",
                 "Cererea pentru " + org.getName() + " a fost respinsa. O poti corecta si retrimite din profil.");
         return OrganizationDto.from(org);
     }
 
     @Transactional
-    public OrganizationDto revoke(Integer adminId, Integer organizationId) {
-        Organization org = load(organizationId);
-        requireStatus(org, OrganizationStatus.APROBATA, "Doar un cont de organizator aprobat poate fi revocat.");
+    public OrganizationDto revoke(Integer adminId, Integer orgId) {
+        Organization org = findOrganization(orgId);
+        if (org.getStatus() != OrganizationStatus.APROBATA) {
+            throw new ApiException(HttpStatus.CONFLICT, "Doar un cont de organizator aprobat poate fi revocat.");
+        }
         org.setStatus(OrganizationStatus.REVOCATA);
         org.getUser().setRole(Role.VOLUNTAR);
+
         auditService.log(adminId, "REVOCARE_ORGANIZATOR", "ORGANIZATIE", org.getId(), org.getName());
-        notificationService.notify(org.getUser(), "CONT_ORGANIZATOR", "Rol de organizator revocat",
+        notificationService.send(org.getUser(), "CONT_ORGANIZATOR", "Rol de organizator revocat",
                 "Rolul de organizator pentru " + org.getName() + " a fost revocat.");
         return OrganizationDto.from(org);
     }
 
-    private Organization load(Integer id) {
-        return organizationRepository.findById(id).orElseThrow(() -> ApiException.notFound("Cererea"));
-    }
-
-    private static void requireStatus(Organization org, OrganizationStatus expected, String message) {
-        if (org.getStatus() != expected) {
-            throw ApiException.conflict("INVALID_STATE", message);
-        }
+    private Organization findOrganization(Integer id) {
+        return organizationRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Cererea nu exista."));
     }
 }

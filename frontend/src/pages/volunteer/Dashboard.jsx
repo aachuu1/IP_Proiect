@@ -1,17 +1,25 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useAuth } from '../../auth.jsx';
 import ActivityCard from '../../components/ActivityCard.jsx';
-import { ErrorBox, Spinner, useLoad } from '../../components/ui.jsx';
+import { ErrorBox, Spinner } from '../../components/ui.jsx';
 
 const DAYS = ['Duminica', 'Luni', 'Marti', 'Miercuri', 'Joi', 'Vineri', 'Sambata'];
 const MONTHS = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const enrollments = useLoad(() => api.get('/me/enrollments'));
+  const [enrollments, setEnrollments] = useState(null);
+  const [error, setError] = useState(null);
   const today = new Date();
-  const upcoming = (enrollments.data || []).filter((e) => new Date(e.activity.endAt) >= today);
+
+  useEffect(() => {
+    api.get('/me/enrollments').then(setEnrollments).catch(setError);
+  }, []);
+
+  // doar activitatile care nu s-au terminat inca
+  const upcoming = (enrollments || []).filter((e) => new Date(e.activity.endAt) >= today);
 
   return (
     <>
@@ -27,12 +35,15 @@ export default function Dashboard() {
           <div className="eyebrow">In calendar</div>
           <h2>Urmeaza pentru tine</h2>
         </div>
-        <Link to="/activitati" className="btn link small">Descopera activitati</Link>
+        <Link to="/activitati" className="see-more">Descopera activitati</Link>
       </div>
-      <ErrorBox error={enrollments.error} />
-      {enrollments.loading && !enrollments.data ? <Spinner /> : (
-        <div className="grid grid-2 mt-s">
-          {upcoming.length === 0 && <div className="card empty" style={{ gridColumn: '1 / -1' }}>Nu esti inscris la nicio activitate viitoare.</div>}
+      <ErrorBox error={error} />
+      {!enrollments && !error && <Spinner />}
+      {enrollments && (
+        <div className="grid grid-2 mt">
+          {upcoming.length === 0 && (
+            <div className="card empty" style={{ gridColumn: '1 / -1' }}>Nu esti inscris la nicio activitate viitoare.</div>
+          )}
           {upcoming.map((e) => <ActivityCard key={e.enrollmentId} activity={e.activity} />)}
         </div>
       )}

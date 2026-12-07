@@ -1,60 +1,93 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { useAuth } from '../../auth.jsx';
-import { ActivityStatus, CauseTag, ErrorBox, Spinner, useLoad } from '../../components/ui.jsx';
+import Icon from '../../components/Icon.jsx';
+import { ActivityStatus, CauseTag, ErrorBox, Spinner } from '../../components/ui.jsx';
 import { fmtDateTime } from '../../format.js';
 
-/** Panou principal organizator (Fig. A13): activitatile publicate ale organizatiei. */
+const MONTHS = ['IAN', 'FEB', 'MAR', 'APR', 'MAI', 'IUN', 'IUL', 'AUG', 'SEP', 'OCT', 'NOI', 'DEC'];
+
 export default function OrgDashboard() {
   const { user } = useAuth();
-  const { data, error, loading } = useLoad(() => api.get('/organizer/activities'));
-  const published = (data || []).filter((a) => a.status !== 'CIORNA' && a.status !== 'ANULATA').length;
-  const participants = (data || []).reduce((s, a) => s + a.enrolledCount, 0);
+  const [activities, setActivities] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api.get('/organizer/activities').then(setActivities).catch(setError);
+  }, []);
+
+  // statistici simple pentru cardurile de sus
+  let published = 0;
+  let enrollments = 0;
+  let drafts = 0;
+  for (const a of activities || []) {
+    if (a.status === 'PUBLICATA' || a.status === 'FINALIZATA') published++;
+    if (a.status === 'CIORNA') drafts++;
+    enrollments += a.enrolledCount;
+  }
 
   return (
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">Bun venit inapoi, {user.organization?.name}</div>
+          <div className="eyebrow plain">Bun venit inapoi, {user.organization?.name}</div>
           <h1>Impactul vostru, pe scurt</h1>
         </div>
-        <Link className="btn green" to="/org/activitati/noua">+ Activitate noua</Link>
+        <Link className="btn green" style={{ background: 'var(--mint)', color: '#062015' }} to="/org/activitati/noua">
+          <Icon name="plus" size={16} /> Activitate noua
+        </Link>
       </div>
 
-      <div className="stat-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <div><div className="stat-label">Activitati publicate</div><div className="stat-value">{published}</div></div>
-        <div><div className="stat-label">Inscrieri active</div><div className="stat-value">{participants}</div></div>
+      <div className="stat-cards">
+        <div className="stat-card">
+          <div className="top"><span className="stat-label">Activitati publicate</span><Icon name="calendar" /></div>
+          <div className="stat-value">{published}</div>
+        </div>
+        <div className="stat-card">
+          <div className="top"><span className="stat-label">Inscrieri active</span><Icon name="users" /></div>
+          <div className="stat-value">{enrollments}</div>
+        </div>
+        <div className="stat-card">
+          <div className="top"><span className="stat-label">Ciorne</span><Icon name="trend" /></div>
+          <div className="stat-value">{drafts}</div>
+        </div>
       </div>
 
-      <h2 className="mt">Activitatile organizatiei</h2>
       <ErrorBox error={error} />
-      {loading && !data ? <Spinner /> : (
-        <div className="table-wrap mt-s">
-          <table className="table">
-            <thead>
-              <tr><th>Activitate</th><th>Cauza</th><th>Cand</th><th>Inscrisi</th><th>Status</th><th /></tr>
-            </thead>
-            <tbody>
-              {data.length === 0 && <tr><td colSpan={6} className="empty">Nu ai creat inca nicio activitate.</td></tr>}
-              {data.map((a) => (
-                <tr key={a.id}>
-                  <td><Link to={`/activitati/${a.id}`}><strong>{a.title}</strong></Link></td>
-                  <td><CauseTag cause={a.cause} /></td>
-                  <td className="small">{fmtDateTime(a.startAt)}</td>
-                  <td>{a.enrolledCount} / {a.seats}</td>
-                  <td><ActivityStatus activity={a} /></td>
-                  <td>
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      {a.status !== 'ANULATA' && a.status !== 'FINALIZATA' && (
-                        <Link className="btn ghost sm" to={`/org/activitati/${a.id}/editare`}>Editeaza</Link>
-                      )}
-                      {a.status === 'PUBLICATA' && <Link className="btn sm" to={`/org/activitati/${a.id}/live`}>Live</Link>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {!activities && !error && <Spinner />}
+      {activities && (
+        <div className="list mt">
+          <div className="list-head"><h3>Activitati recente</h3></div>
+          {activities.length === 0 && <div className="empty">Nu ai creat inca nicio activitate.</div>}
+          {activities.map((a) => {
+            const d = new Date(a.startAt);
+            return (
+              <div key={a.id} className="list-item">
+                {/* patratel cu ziua si luna */}
+                <div className="icon-square" style={{ width: 44, height: 44, flexDirection: 'column', gap: 0, lineHeight: 1.1 }}>
+                  <strong style={{ color: 'var(--ink)', fontSize: 15 }}>{d.getDate()}</strong>
+                  <span className="tiny">{MONTHS[d.getMonth()]}</span>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Link to={'/activitati/' + a.id}><strong>{a.title}</strong></Link>
+                  <div className="row small muted" style={{ gap: 8, marginTop: 4 }}>
+                    <CauseTag cause={a.cause} />
+                    <span>{fmtDateTime(a.startAt)}</span>
+                    <span>· {a.enrolledCount} / {a.seats} inscrisi</span>
+                  </div>
+                </div>
+                <ActivityStatus activity={a} />
+                {(a.status === 'CIORNA' || a.status === 'PUBLICATA') && (
+                  <Link className="btn ghost sm" to={'/org/activitati/' + a.id + '/editare'}>Editeaza</Link>
+                )}
+                {a.status === 'PUBLICATA' && (
+                  <Link className="btn sm" to={'/org/activitati/' + a.id + '/live'}>Live</Link>
+                )}
+                <Link to={'/activitati/' + a.id} className="muted"><Icon name="chevron" /></Link>
+              </div>
+            );
+          })}
         </div>
       )}
     </>

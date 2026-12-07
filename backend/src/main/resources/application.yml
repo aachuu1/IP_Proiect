@@ -1,45 +1,23 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: 8080
 
 spring:
-  application:
-    name: impactxp
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/impactxp}
-    username: ${DB_USER:impactxp}
-    password: ${DB_PASSWORD:impactxp}
+    url: jdbc:postgresql://localhost:5432/impactxp
+    username: impactxp
+    password: impactxp
   jpa:
     hibernate:
-      # Schema e gestionata exclusiv de Flyway (db/migration)
+      # tabelele sunt create de Flyway din fisierele din db/migration
       ddl-auto: none
-    open-in-view: false
-    properties:
-      hibernate:
-        jdbc:
-          time_zone: Europe/Bucharest
   flyway:
     enabled: true
-    locations: classpath:db/migration
-  jackson:
-    time-zone: Europe/Bucharest
-    serialization:
-      write-dates-as-timestamps: false
 
-app:
-  jwt:
-    # In productie se seteaza din variabila de mediu JWT_SECRET (minim 32 de caractere).
-    secret: ${JWT_SECRET:dev-only-secret-impactxp-change-me-0123456789abcdef}
-    expiration-minutes: ${JWT_EXPIRATION_MINUTES:720}
-  cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,https://localhost:5173}
-  qr:
-    # Raport proiectare 3.1.1: token UUID v4 cu TTL de 60 de secunde
-    ttl-seconds: 60
-  attendance:
-    # Raport proiectare 3.1.3: durata sub 15 minute => 'durata insuficienta'
-    min-duration-minutes: 15
-    # Toleranta fata de intervalul activitatii in care organizatorul poate genera QR
-    schedule-tolerance-minutes: ${SCHEDULE_TOLERANCE_MINUTES:60}
-  seed:
-    # Creeaza conturi si activitati demo (admin, ASMI, voluntar) la prima pornire
-    demo-data: ${SEED_DEMO_DATA:true}
+jwt:
+  # cheia trebuie sa aiba minim 32 de caractere
+  secret: impactxp-cheie-secreta-pentru-dezvoltare-0123456789
+  expiration-minutes: 720
+
+qr:
+  # codul QR se schimba la fiecare 60 de secunde
+  ttl-seconds: 60
