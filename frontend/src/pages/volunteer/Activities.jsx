@@ -35,7 +35,23 @@ export default function Activities() {
       <div className="search">
         <Icon name="search" />
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cauta dupa titlu sau organizator" />
+        {search && (
+          <button
+            type="button"
+            className="search-clear"
+            onClick={() => setSearch('')}
+            aria-label="Sterge cautarea"
+            title="Sterge cautarea"
+          >
+            ×
+          </button>
+        )}
       </div>
+      {activities && (
+        <p className="search-count" aria-live="polite">
+          {activities.length} {activities.length === 1 ? 'activitate gasita' : 'activitati gasite'}
+        </p>
+      )}
       <div className="chips mt-s" style={{ marginBottom: 22 }}>
         <button type="button" className={causeId === null ? 'chip on' : 'chip'} onClick={() => setCauseId(null)}>Toate</button>
         {causes.map((c) => (
