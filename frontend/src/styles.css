@@ -128,7 +128,27 @@ textarea { min-height: 100px; resize: vertical; }
 .field-error { color: var(--red); font-weight: 500; font-size: 12px; }
 .search { position: relative; }
 .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.search input { padding-left: 40px; }
+.search input { padding-left: 40px; padding-right: 42px; }
+.search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.search-clear:hover { background: var(--green-soft); color: var(--green-dark); }
+.search-clear:focus-visible { outline: 2px solid var(--green); }
+.search-count { margin-top: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
 
 .alert { padding: 10px 14px; border-radius: 4px; font-size: 14px; }
 .alert.error { background: var(--red-soft); color: #991b1b; }
