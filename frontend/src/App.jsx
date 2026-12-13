@@ -13,6 +13,7 @@ import Scan from './pages/volunteer/Scan.jsx';
 import OrgDashboard from './pages/organizer/OrgDashboard.jsx';
 import ActivityForm from './pages/organizer/ActivityForm.jsx';
 import LiveActivity from './pages/organizer/LiveActivity.jsx';
+import AttendanceConfirm from './pages/organizer/AttendanceConfirm.jsx';
 import AdminRequests from './pages/admin/AdminRequests.jsx';
 
 // lasa pagina sa se deschida doar pentru rolul potrivit, altfel trimite la pagina principala
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="org/activitati/noua" element={<OnlyFor role="ORGANIZATOR"><ActivityForm /></OnlyFor>} />
         <Route path="org/activitati/:id/editare" element={<OnlyFor role="ORGANIZATOR"><ActivityForm /></OnlyFor>} />
         <Route path="org/activitati/:id/live" element={<OnlyFor role="ORGANIZATOR"><LiveActivity /></OnlyFor>} />
+        <Route path="org/activitati/:id/prezente" element={<OnlyFor role="ORGANIZATOR"><AttendanceConfirm /></OnlyFor>} />
 
         <Route path="admin" element={<OnlyFor role="ADMIN"><AdminRequests /></OnlyFor>} />
       </Route>

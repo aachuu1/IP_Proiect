@@ -8,6 +8,7 @@ import ro.unibuc.impactxp.dto.MyEnrollmentDto;
 import ro.unibuc.impactxp.exception.ApiException;
 import ro.unibuc.impactxp.model.*;
 import ro.unibuc.impactxp.repository.ActivityRepository;
+import ro.unibuc.impactxp.repository.AttendanceRepository;
 import ro.unibuc.impactxp.repository.EnrollmentRepository;
 import ro.unibuc.impactxp.repository.UserRepository;
 import ro.unibuc.impactxp.security.AuthUser;
@@ -21,15 +22,17 @@ public class EnrollmentService {
 
     private final EnrollmentRepository enrollmentRepository;
     private final ActivityRepository activityRepository;
+    private final AttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
     private final ActivityService activityService;
     private final AuditService auditService;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository, ActivityRepository activityRepository,
-                             UserRepository userRepository, ActivityService activityService,
-                             AuditService auditService) {
+                             AttendanceRepository attendanceRepository, UserRepository userRepository,
+                             ActivityService activityService, AuditService auditService) {
         this.enrollmentRepository = enrollmentRepository;
         this.activityRepository = activityRepository;
+        this.attendanceRepository = attendanceRepository;
         this.userRepository = userRepository;
         this.activityService = activityService;
         this.auditService = auditService;
@@ -82,6 +85,11 @@ public class EnrollmentService {
         Enrollment enrollment = enrollmentRepository.findByUserIdAndActivityId(auth.id(), activityId).orElse(null);
         if (enrollment == null || enrollment.getStatus() != EnrollmentStatus.ACTIVA) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Nu esti inscris la aceasta activitate.");
+        }
+        // dupa check-in inscrierea nu mai poate fi anulata
+        if (attendanceRepository.findByEnrollmentId(enrollment.getId()).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Ai facut deja check-in la aceasta activitate, deci inscrierea nu mai poate fi anulata.");
         }
         enrollment.setStatus(EnrollmentStatus.ANULATA);
         auditService.log(auth.id(), "ANULARE_INSCRIERE", "INSCRIERE", enrollment.getId(), "activitate " + activityId);

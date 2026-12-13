@@ -7,6 +7,7 @@ import ro.unibuc.impactxp.dto.*;
 import ro.unibuc.impactxp.exception.ApiException;
 import ro.unibuc.impactxp.model.*;
 import ro.unibuc.impactxp.repository.ActivityRepository;
+import ro.unibuc.impactxp.repository.AttendanceRepository;
 import ro.unibuc.impactxp.repository.CauseRepository;
 import ro.unibuc.impactxp.repository.EnrollmentRepository;
 import ro.unibuc.impactxp.repository.OrganizationRepository;
@@ -25,16 +26,19 @@ public class ActivityService {
     private final EnrollmentRepository enrollmentRepository;
     private final OrganizationRepository organizationRepository;
     private final QrCodeRepository qrCodeRepository;
+    private final AttendanceRepository attendanceRepository;
     private final AuditService auditService;
 
     public ActivityService(ActivityRepository activityRepository, CauseRepository causeRepository,
                            EnrollmentRepository enrollmentRepository, OrganizationRepository organizationRepository,
-                           QrCodeRepository qrCodeRepository, AuditService auditService) {
+                           QrCodeRepository qrCodeRepository, AttendanceRepository attendanceRepository,
+                           AuditService auditService) {
         this.activityRepository = activityRepository;
         this.causeRepository = causeRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.organizationRepository = organizationRepository;
         this.qrCodeRepository = qrCodeRepository;
+        this.attendanceRepository = attendanceRepository;
         this.auditService = auditService;
     }
 
@@ -80,7 +84,16 @@ public class ActivityService {
         }
         Enrollment enrollment = enrollmentRepository.findByUserIdAndActivityId(auth.id(), id).orElse(null);
         EnrollmentStatus myStatus = enrollment == null ? null : enrollment.getStatus();
-        return new ActivityDetailsDto(toDto(a), a.getDescription(), a.getRequirements(), a.getContact(), mine, myStatus);
+        // prezenta voluntarului la activitate (daca a scanat deja)
+        MyAttendanceDto myAttendance = null;
+        if (enrollment != null) {
+            Attendance att = attendanceRepository.findByEnrollmentId(enrollment.getId()).orElse(null);
+            if (att != null) {
+                myAttendance = MyAttendanceDto.from(att);
+            }
+        }
+        return new ActivityDetailsDto(toDto(a), a.getDescription(), a.getRequirements(), a.getContact(), mine, myStatus,
+                myAttendance);
     }
 
     public List<ActivityDto> getOrganizerActivities(AuthUser auth) {

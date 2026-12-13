@@ -25,3 +25,9 @@ export function toInputValue(value) {
   if (!value) return '';
   return value.slice(0, 16);
 }
+
+// ore cu virgula, ex: "3,5 h"
+export function fmtHours(value) {
+  if (value === null || value === undefined) return '-';
+  return String(Number(value)).replace('.', ',') + ' h';
+}

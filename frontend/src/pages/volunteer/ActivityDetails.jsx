@@ -4,7 +4,8 @@ import { api } from '../../api.js';
 import { useAuth } from '../../auth.jsx';
 import Icon from '../../components/Icon.jsx';
 import { ActivityStatus, ErrorBox, Spinner } from '../../components/ui.jsx';
-import { fmtDateTime, fmtTime } from '../../format.js';
+import { fmtDateTime, fmtHours, fmtTime } from '../../format.js';
+import { ATTENDANCE_STATUS } from '../../levels.js';
 
 export default function ActivityDetails() {
   const { id } = useParams();
@@ -51,6 +52,7 @@ export default function ActivityDetails() {
   const a = data.summary;
   const enrolled = data.myEnrollmentStatus === 'ACTIVA';
   const isVolunteer = user.role === 'VOLUNTAR';
+  const my = data.myAttendance;
 
   return (
     <div>
@@ -104,7 +106,7 @@ export default function ActivityDetails() {
           {message && <div className="alert success">{message}</div>}
           <ErrorBox error={actionError} />
 
-          {isVolunteer && a.status === 'PUBLICATA' && enrolled && (
+          {isVolunteer && a.status === 'PUBLICATA' && enrolled && !my && (
             <button className="btn danger block" disabled={loading} onClick={cancelEnrollment}>Anuleaza inscrierea</button>
           )}
           {isVolunteer && a.status === 'PUBLICATA' && !enrolled && (
@@ -112,8 +114,35 @@ export default function ActivityDetails() {
               {a.seatsLeft === 0 ? 'Nu mai sunt locuri' : 'Inscrie-te la activitate'}
             </button>
           )}
-          {enrolled && (
-            <p className="small muted">Esti inscris. La activitate, scaneaza codul QR afisat de organizator la sosire si la plecare.</p>
+          {/* prezenta voluntarului, daca a scanat deja codul */}
+          {my && (
+            <div className="card">
+              <div className="row between">
+                <strong>Prezenta ta</strong>
+                <span className={'status ' + ATTENDANCE_STATUS[my.status][1]}>{ATTENDANCE_STATUS[my.status][0]}</span>
+              </div>
+              <p className="small mt-s">
+                Sosire: <strong>{fmtTime(my.checkInTime)}</strong>
+                {my.checkOutTime
+                  ? <> - Plecare: <strong>{fmtTime(my.checkOutTime)}</strong> - Durata: {fmtHours(my.durationHours)}</>
+                  : <> - scaneaza din nou codul la plecare</>}
+              </p>
+              {my.status === 'CONFIRMATA' && (
+                <p className="small" style={{ color: 'var(--green-dark)', fontWeight: 700 }}>
+                  {fmtHours(my.confirmedHours)} confirmate, +{my.xpAwarded} XP
+                </p>
+              )}
+              {(my.status === 'DE_VERIFICAT' || my.status === 'DURATA_INSUFICIENTA') && (
+                <p className="tiny muted">Primesti XP dupa ce organizatorul confirma prezenta.</p>
+              )}
+              {my.status === 'IN_CURS' && <Link className="btn green sm mt-s" to="/scaneaza">Scaneaza la plecare</Link>}
+            </div>
+          )}
+          {enrolled && !my && (
+            <div className="row">
+              <p className="small muted" style={{ flex: 1 }}>Esti inscris. La activitate, scaneaza codul QR afisat de organizator la sosire si la plecare.</p>
+              {a.inProgress && <Link className="btn green sm" to="/scaneaza">Scaneaza acum</Link>}
+            </div>
           )}
 
           {data.ownedByMe && (
