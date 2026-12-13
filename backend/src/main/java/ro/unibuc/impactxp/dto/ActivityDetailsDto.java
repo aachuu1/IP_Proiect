@@ -8,6 +8,7 @@ public record ActivityDetailsDto(
         String requirements,
         String contact,
         boolean ownedByMe,
-        EnrollmentStatus myEnrollmentStatus
+        EnrollmentStatus myEnrollmentStatus,
+        MyAttendanceDto myAttendance
 ) {
 }

@@ -84,6 +84,9 @@ export default function OrgDashboard() {
                 {a.status === 'PUBLICATA' && (
                   <Link className="btn sm" to={'/org/activitati/' + a.id + '/live'}>Live</Link>
                 )}
+                {(a.status === 'PUBLICATA' || a.status === 'FINALIZATA') && (
+                  <Link className="btn ghost sm" to={'/org/activitati/' + a.id + '/prezente'}>Prezente</Link>
+                )}
                 <Link to={'/activitati/' + a.id} className="muted"><Icon name="chevron" /></Link>
               </div>
             );
