@@ -53,14 +53,16 @@ export default function AttendanceConfirm() {
   }
 
   function confirm(row) {
-    let hours = null;
-    // la durata insuficienta organizatorul scrie cate ore confirma
-    if (row.status === 'DURATA_INSUFICIENTA') {
-      const input = window.prompt('Durata inregistrata pentru ' + row.userName + ' este ' + fmtHours(row.durationHours)
-        + '. Cate ore confirmi? (ex. 2.5)', '1');
-      if (input === null) return;
-      hours = Number(input.replace(',', '.'));
+    // organizatorul vede durata inregistrata si poate confirma alt numar de ore
+    // la durata insuficienta propunem 1 ora, altfel durata calculata
+    let suggested = '1';
+    if (row.status !== 'DURATA_INSUFICIENTA' && row.durationHours) {
+      suggested = String(Math.round(row.durationHours * 100) / 100);
     }
+    const input = window.prompt('Durata inregistrata pentru ' + row.userName + ' este ' + fmtHours(row.durationHours)
+      + '. Cate ore confirmi? (ex. 2.5)', suggested);
+    if (input === null) return;
+    const hours = Number(input.replace(',', '.'));
     run(() => api.post('/attendances/' + row.attendanceId + '/confirm', hours ? { hours } : {}),
       (res) => rewardText(res, row.userName));
   }
