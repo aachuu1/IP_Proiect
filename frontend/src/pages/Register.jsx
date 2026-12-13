@@ -56,15 +56,15 @@ export default function Register() {
             <p className="sub">Alatura-te comunitatii IMPACT XP.</p>
           </div>
           <ErrorBox error={error} />
-          <label className="field">Nume complet
+          <label className="field">Nume complet <span className="req">*</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Andrei Popescu" required />
             <FieldError error={error} name="name" />
           </label>
-          <label className="field">Adresa de email
+          <label className="field">Adresa de email <span className="req">*</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nume@s.unibuc.ro" required />
             <FieldError error={error} name="email" />
           </label>
-          <label className="field">Parola
+          <label className="field">Parola <span className="req">*</span>
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 8 caractere" minLength={8} required />
             <FieldError error={error} name="password" />
           </label>
@@ -85,14 +85,14 @@ export default function Register() {
 
           {wantsOrganizer && (
             <div className="card stack">
-              <label className="field">Organizatia studenteasca
+              <label className="field">Organizatia studenteasca <span className="req">*</span>
                 <input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="ex. ASMI" required />
                 <FieldError error={error} name="organization.name" />
               </label>
               <label className="field">Descriere (optional)
                 <input value={orgDescription} onChange={(e) => setOrgDescription(e.target.value)} placeholder="Facultatea, domeniul de activitate" />
               </label>
-              <label className="field">Dovada apartenentei
+              <label className="field">Dovada apartenentei <span className="req">*</span>
                 <input value={proof} onChange={(e) => setProof(e.target.value)} placeholder="ex. rol in organizatie, email institutional" required />
                 <FieldError error={error} name="organization.membershipProof" />
               </label>

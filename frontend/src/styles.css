@@ -300,6 +300,8 @@ textarea { min-height: 100px; resize: vertical; }
 
 /* scanare */
 .scanner-box { background: #0d1424; color: #fff; border-radius: 6px; overflow: hidden; }
+#qr-reader video { width: 100% !important; display: block; }
+.req { color: var(--red); margin-left: 2px; }
 .code-input { font-family: ui-monospace, Consolas, monospace; font-size: 22px; letter-spacing: 0.3em; text-align: center; text-transform: uppercase; }
 
 @media (max-width: 860px) {

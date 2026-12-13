@@ -62,14 +62,14 @@ export default function OrganizerRequestCard() {
       {showForm && (
         <form className="stack mt" onSubmit={handleSubmit}>
           <ErrorBox error={error} />
-          <label className="field">Organizatia studenteasca
+          <label className="field">Organizatia studenteasca <span className="req">*</span>
             <input value={name} onChange={(e) => setName(e.target.value)} required />
             <FieldError error={error} name="name" />
           </label>
           <label className="field">Descriere (optional)
             <input value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
-          <label className="field">Dovada apartenentei
+          <label className="field">Dovada apartenentei <span className="req">*</span>
             <input value={proof} onChange={(e) => setProof(e.target.value)} required />
             <FieldError error={error} name="membershipProof" />
           </label>
