@@ -108,37 +108,38 @@ export default function ActivityForm() {
 
       <form className="card stack" onSubmit={(e) => { e.preventDefault(); save(true); }}>
         <ErrorBox error={error} />
-        <label className="field">Titlul activitatii
+        <p className="tiny muted">Campurile marcate cu <span className="req">*</span> sunt obligatorii.</p>
+        <label className="field">Titlul activitatii <span className="req">*</span>
           <input name="title" value={form.title} onChange={handleChange} required />
           <FieldError error={error} name="title" />
         </label>
-        <label className="field">Descriere
+        <label className="field">Descriere <span className="req">*</span>
           <textarea name="description" value={form.description} onChange={handleChange} required />
           <FieldError error={error} name="description" />
         </label>
         <div className="grid grid-2">
-          <label className="field">Cauza
+          <label className="field">Cauza <span className="req">*</span>
             <select name="causeId" value={form.causeId} onChange={handleChange} required>
               <option value="">Alege cauza</option>
               {causes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <FieldError error={error} name="causeId" />
           </label>
-          <label className="field">Locatie
+          <label className="field">Locatie <span className="req">*</span>
             <input name="location" value={form.location} onChange={handleChange} required />
             <FieldError error={error} name="location" />
           </label>
         </div>
         <div className="grid grid-3">
-          <label className="field">Incepe la
+          <label className="field">Incepe la <span className="req">*</span>
             <input type="datetime-local" name="startAt" value={form.startAt} onChange={handleChange} required />
             <FieldError error={error} name="startAt" />
           </label>
-          <label className="field">Se incheie la
+          <label className="field">Se incheie la <span className="req">*</span>
             <input type="datetime-local" name="endAt" value={form.endAt} onChange={handleChange} required />
             <FieldError error={error} name="endAt" />
           </label>
-          <label className="field">Numar de locuri
+          <label className="field">Numar de locuri <span className="req">*</span>
             <input type="number" min={1} name="seats" value={form.seats} onChange={handleChange} required />
             <FieldError error={error} name="seats" />
           </label>

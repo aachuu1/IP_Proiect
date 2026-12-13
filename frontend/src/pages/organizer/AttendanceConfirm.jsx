@@ -122,10 +122,10 @@ export default function AttendanceConfirm() {
         <form className="card mt-s" onSubmit={saveEdit} style={{ marginBottom: 14 }}>
           <h3>{editing.row.attendanceId ? 'Corecteaza orele' : 'Adauga prezenta manual'}: {editing.row.userName}</h3>
           <div className="grid grid-2 mt-s">
-            <label className="field">Check-in
+            <label className="field">Check-in <span className="req">*</span>
               <input type="datetime-local" value={editing.checkIn} required onChange={(e) => setEditing({ ...editing, checkIn: e.target.value })} />
             </label>
-            <label className="field">Check-out
+            <label className="field">Check-out <span className="req">*</span>
               <input type="datetime-local" value={editing.checkOut} required onChange={(e) => setEditing({ ...editing, checkOut: e.target.value })} />
             </label>
           </div>

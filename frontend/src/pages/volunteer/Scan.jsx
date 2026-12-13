@@ -41,19 +41,22 @@ export default function Scan() {
     setCameraError(null);
     setResult(null);
     setError(null);
+    // zona video trebuie sa fie vizibila inainte de pornire, altfel imaginea nu apare
+    setCameraOn(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     try {
       const scanner = new Html5Qrcode('qr-reader');
       scannerRef.current = scanner;
       await scanner.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
         (text) => submit({ token: text.trim() }),
         () => {},
       );
-      setCameraOn(true);
     } catch (err) {
       scannerRef.current = null;
-      setCameraError('Camera nu a putut fi pornita. Foloseste codul scurt de mai jos.');
+      setCameraOn(false);
+      setCameraError('Camera nu a putut fi pornita. Verifica daca browserul are acces la camera sau foloseste codul scurt de mai jos.');
     }
   }
 
@@ -111,7 +114,7 @@ export default function Scan() {
       {error && <div className="alert error" style={{ marginBottom: 14 }}>{error.message}</div>}
 
       <div className="scanner-box">
-        <div id="qr-reader" style={{ width: '100%', display: cameraOn ? 'block' : 'none' }} />
+        <div id="qr-reader" style={{ width: '100%' }} />
         {!cameraOn && (
           <div className="stack" style={{ alignItems: 'center', padding: 28, textAlign: 'center' }}>
             <div className="qr-icon"><Icon name="scan" size={30} /></div>
@@ -124,7 +127,7 @@ export default function Scan() {
       </div>
       {cameraOn && (
         <div className="row between mt-s">
-          <span className="tiny muted">Camera este pornita</span>
+          <span className="tiny muted">Camera este pornita. Tine codul QR in patratul din mijloc.</span>
           <button className="btn ghost sm" onClick={stopCamera}>Opreste camera</button>
         </div>
       )}
