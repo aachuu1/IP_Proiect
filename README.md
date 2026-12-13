@@ -17,7 +17,6 @@ Tehnologii: Java 21 + Spring Boot, React + Vite, PostgreSQL 16.
 ```powershell
 git clone https://github.com/aachuu1/IP_Proiect.git
 cd IP_Proiect
-git checkout sprint-1-2
 ```
 
 ## Rulare
@@ -58,8 +57,21 @@ Parola pentru toate: `Parola123!`
 |---|---|
 | Administrator | admin@impactxp.ro |
 | Organizator (ASMI) | asmi@impactxp.ro |
-| Voluntar | andreea@s.unibuc.ro |
-| Voluntar | mihai@s.unibuc.ro |
+| Voluntar, cu două activități confirmate (streak) | andreea@s.unibuc.ro |
+| Voluntar, cu check-in la colectă | mihai@s.unibuc.ro |
+| Voluntar, plecat de la colectă după 8 minute | daria@s.unibuc.ro |
+| Voluntar, înscris la colectă, fără scanare | ioana@s.unibuc.ro |
 | Voluntar cu cerere de organizator în așteptare | elena@lsg.ro |
 
-Activitatea „Colecta de alimente” este deja în desfășurare, ca să se poată genera codul QR.
+Activitatea „Colecta de alimente” începe cu 10 minute înainte de pornirea backend-ului și durează 3 ore,
+ca să se poată genera codul QR și confirma prezențele.
+
+Datele demo se creează doar pe o bază de date goală. Pentru a le reface (de exemplu înainte de prezentare),
+se oprește backend-ul, se rulează în pgAdmin:
+
+```sql
+DROP DATABASE impactxp;
+CREATE DATABASE impactxp OWNER impactxp ENCODING 'UTF8';
+```
+
+și se pornește din nou backend-ul.
