@@ -1,0 +1,23 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/impactxp
+    username: impactxp
+    password: impactxp
+  jpa:
+    hibernate:
+      # tabelele sunt create de Flyway din fisierele din db/migration
+      ddl-auto: none
+  flyway:
+    enabled: true
+
+jwt:
+  # cheia trebuie sa aiba minim 32 de caractere
+  secret: impactxp-cheie-secreta-pentru-dezvoltare-0123456789
+  expiration-minutes: 720
+
+qr:
+  # codul QR se schimba la fiecare 60 de secunde
+  ttl-seconds: 60
