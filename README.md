@@ -59,12 +59,16 @@ Parola pentru toate: `Parola123!`
 | Organizator (ASMI) | asmi@impactxp.ro |
 | Voluntar, cu două activități confirmate (streak) | andreea@s.unibuc.ro |
 | Voluntar, cu check-in la colectă | mihai@s.unibuc.ro |
-| Voluntar, plecat de la colectă după 8 minute | daria@s.unibuc.ro |
+| Voluntar, a stat la colectă exact minimul de 15 minute (se poate confirma) | daria@s.unibuc.ro |
 | Voluntar, înscris la colectă, fără scanare | ioana@s.unibuc.ro |
-| Voluntar cu cerere de organizator în așteptare | elena@lsg.ro |
+| Voluntar cu cerere de organizator ASMI în așteptare | elena@asmi.ro |
+| Voluntar cu cerere de organizator respinsă, de retrimis | bianca@s.unibuc.ro |
+| Voluntar cu profil complet (34 de ore, nivel 4, insigne) | bertram1@s.unibuc.ro |
+| Voluntar nou, fără activități; înscris și scanat pe loc la colectă, iese cu durată insuficientă | vlad@s.unibuc.ro |
 
-Activitatea „Colecta de alimente” începe cu 10 minute înainte de pornirea backend-ului și durează 3 ore,
+Activitatea „Colecta de alimente” începe cu 20 de minute înainte de pornirea backend-ului și durează 3 ore,
 ca să se poată genera codul QR și confirma prezențele.
+„Seara de teatru pentru copii” are un singur loc liber, pentru mesajul „Nu mai sunt locuri”.
 
 Datele demo se creează doar pe o bază de date goală. Pentru a le reface (de exemplu înainte de prezentare),
 se oprește backend-ul, se rulează în pgAdmin:

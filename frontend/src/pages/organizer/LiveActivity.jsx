@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Avatar, ErrorBox, Spinner } from '../../components/ui.jsx';
-import { fmtDateTime, fmtHours, fmtTime } from '../../format.js';
+import { fmtDateTime, fmtDuration, fmtTime } from '../../format.js';
 import QrPanel from './QrPanel.jsx';
 
 // ce scrie in dreptul fiecarui voluntar
 function presence(row) {
   if (!row.attendanceId) return ['Nu a scanat', 'gray'];
   if (!row.checkOutTime) return ['Check-in ' + fmtTime(row.checkInTime), 'green'];
-  if (row.status === 'DURATA_INSUFICIENTA') return ['Check-out, ' + fmtHours(row.durationHours), 'amber'];
-  return ['Check-out, ' + fmtHours(row.durationHours), 'violet'];
+  if (row.status === 'DURATA_INSUFICIENTA') return ['Check-out, ' + fmtDuration(row.durationHours), 'amber'];
+  return ['Check-out, ' + fmtDuration(row.durationHours), 'violet'];
 }
 
 // pagina organizatorului din timpul activitatii: codul QR + prezenta voluntarilor

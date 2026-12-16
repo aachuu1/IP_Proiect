@@ -26,8 +26,21 @@ export function toInputValue(value) {
   return value.slice(0, 16);
 }
 
-// ore cu virgula, ex: "3,5 h"
+// ore confirmate, ex: "3,5 h"; sub o ora in minute, ex: "15 min"
 export function fmtHours(value) {
   if (value === null || value === undefined) return '-';
-  return String(Number(value)).replace('.', ',') + ' h';
+  const hours = Number(value);
+  if (hours > 0 && hours < 1) return fmtDuration(hours);
+  return String(hours).replace('.', ',') + ' h';
+}
+
+// durata dintre sosire si plecare (primita in ore), ex: "8 min", "2 h 10 min"
+export function fmtDuration(value) {
+  if (value === null || value === undefined) return '-';
+  const total = Math.round(Number(value) * 60);
+  if (total === 0) return 'sub 1 min';
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return minutes + ' min';
+  return hours + ' h' + (minutes > 0 ? ' ' + minutes + ' min' : '');
 }

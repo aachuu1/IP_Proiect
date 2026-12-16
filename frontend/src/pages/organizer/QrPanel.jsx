@@ -72,7 +72,7 @@ export default function QrPanel({ activityId, inProgress }) {
             <div className="tiny" style={{ color: '#9aa3b5', letterSpacing: '0.1em' }}>NU POTI SCANA? COD SCURT</div>
             <div className="short-code">{qr.shortCode}</div>
           </div>
-          <div className="countdown">Se reimprospateaza automat · cod valabil inca {secondsLeft}s</div>
+          <div className="countdown">Codul se schimba automat in {secondsLeft}s</div>
           <button className="btn outline-light sm" onClick={stop}>Opreste afisarea</button>
         </>
       ) : (
@@ -80,7 +80,7 @@ export default function QrPanel({ activityId, inProgress }) {
           <div className="qr-icon"><Icon name="qr" size={30} /></div>
           <h2>Pregatit pentru prezenta?</h2>
           <p className="small" style={{ color: '#9aa3b5', maxWidth: 380 }}>
-            Afiseaza codul pe proiector. Acesta se va reimprospata automat la fiecare 60 de secunde.
+            Afiseaza codul pe proiector. Se schimba automat la fiecare 60 de secunde.
           </p>
           <button className="btn green" style={{ background: 'var(--mint)', color: '#062015' }} onClick={generate} disabled={!inProgress}>Genereaza QR</button>
           {!inProgress && (

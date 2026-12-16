@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import ro.unibuc.impactxp.model.*;
 import ro.unibuc.impactxp.repository.*;
+import ro.unibuc.impactxp.service.GamificationService;
+import ro.unibuc.impactxp.service.NotificationService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -22,18 +24,25 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final ActivityRepository activityRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final AttendanceRepository attendanceRepository;
+    private final NotificationRepository notificationRepository;
+    private final GamificationService gamificationService;
+    private final NotificationService notificationService;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(UserRepository userRepository, OrganizationRepository organizationRepository,
                           CauseRepository causeRepository, ActivityRepository activityRepository,
                           EnrollmentRepository enrollmentRepository, AttendanceRepository attendanceRepository,
-                          PasswordEncoder passwordEncoder) {
+                          NotificationRepository notificationRepository, GamificationService gamificationService,
+                          NotificationService notificationService, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
         this.causeRepository = causeRepository;
         this.activityRepository = activityRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.attendanceRepository = attendanceRepository;
+        this.notificationRepository = notificationRepository;
+        this.gamificationService = gamificationService;
+        this.notificationService = notificationService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -51,13 +60,22 @@ public class DemoDataSeeder implements CommandLineRunner {
         User mihai = createUser("Mihai Ionescu", "mihai@s.unibuc.ro", Role.VOLUNTAR);
         User daria = createUser("Daria Pavel", "daria@s.unibuc.ro", Role.VOLUNTAR);
         User ioana = createUser("Ioana Matei", "ioana@s.unibuc.ro", Role.VOLUNTAR);
-        User elena = createUser("Elena Dobre", "elena@lsg.ro", Role.VOLUNTAR);
+        User elena = createUser("Elena Dobre", "elena@asmi.ro", Role.VOLUNTAR);
+        User bertram = createUser("Bertram Dumitru", "bertram1@s.unibuc.ro", Role.VOLUNTAR);
+        // cont nou, fara nicio activitate
+        createUser("Vlad Georgescu", "vlad@s.unibuc.ro", Role.VOLUNTAR);
+        User bianca = createUser("Bianca Toma", "bianca@s.unibuc.ro", Role.VOLUNTAR);
 
         Organization asmi = createOrganization(asmiUser, "ASMI", "Asociatia Studentilor la Matematica si Informatica",
                 "Membru in board-ul ASMI, email institutional @s.unibuc.ro", OrganizationStatus.APROBATA);
         // cerere in asteptare, ca adminul sa aiba ce aproba in demo
-        createOrganization(elena, "Liga Studentilor la Geografie", "Organizatie studenteasca, Universitatea din Bucuresti",
-                "Coordonator voluntari LSG", OrganizationStatus.IN_ASTEPTARE);
+        createOrganization(elena, "ASMI", "Asociatia Studentilor la Matematica si Informatica",
+                "Coordonator voluntari ASMI", OrganizationStatus.IN_ASTEPTARE);
+        // cerere respinsa, pe care Bianca o poate corecta si retrimite din profil
+        createOrganization(bianca, "Clubul de Teatru Studentesc", "Trupa de teatru a studentilor",
+                "Fara dovada", OrganizationStatus.RESPINSA);
+        notificationService.send(bianca, "CONT_ORGANIZATOR", "Cerere de organizator respinsa",
+                "Cererea pentru Clubul de Teatru Studentesc a fost respinsa. O poti corecta si retrimite din profil.");
 
         // activitati viitoare
         LocalDateTime saturday = now.plusDays(7).withHour(9).withMinute(0);
@@ -75,7 +93,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         // activitate deja inceputa, ca sa se poata genera codul QR in demo
         Activity colecta = createActivity(asmi, "Comunitate", "Colecta de alimente",
                 "Strangem si sortam alimente pentru banca de alimente.",
-                now.minusMinutes(10), now.plusHours(3), "Universitatea din Bucuresti", 20,
+                now.minusMinutes(20), now.plusHours(3), "Universitatea din Bucuresti", 20,
                 "Nicio cerinta speciala.", ActivityStatus.PUBLICATA);
 
         // istoric pentru Andreea: Educatie acum 2 saptamani si Mediu saptamana trecuta
@@ -102,12 +120,42 @@ public class DemoDataSeeder implements CommandLineRunner {
         mihai.setXpTotal(50);
         mihai.setLevel(1);
 
-        // la colecta de azi: Mihai a facut check-in, Daria a plecat dupa 8 minute, Ioana nu a scanat
+        // la colecta de azi: Mihai a facut check-in, Daria a stat exact minimul de 15 minute, Ioana nu a scanat
         Enrollment m = createEnrollment(mihai, colecta, now.minusDays(1));
         createAttendance(m, now.minusMinutes(8), null, AttendanceStatus.IN_CURS);
         Enrollment d = createEnrollment(daria, colecta, now.minusDays(1));
-        createAttendance(d, now.minusMinutes(9), now.minusMinutes(1), AttendanceStatus.DURATA_INSUFICIENTA);
+        createAttendance(d, now.minusMinutes(16), now.minusMinutes(1), AttendanceStatus.DE_VERIFICAT);
         createEnrollment(ioana, colecta, now.minusDays(1));
+
+        // istoric pentru Bertram: cate o activitate de 4 ore pe saptamana
+        Activity[] history = {
+                pastActivity(asmi, "Educatie", "Meditatii la matematica", now.minusWeeks(7), 4),
+                pastActivity(asmi, "Animale", "Ajutor la adapostul de caini", now.minusWeeks(6), 4),
+                pastActivity(asmi, "Educatie", "Meditatii la informatica", now.minusWeeks(5), 4),
+                pastActivity(asmi, "Cultura", "Ghizi la targul de carte", now.minusWeeks(4), 4),
+                pastActivity(asmi, "Educatie", "Pregatire pentru olimpiada", now.minusWeeks(3), 4),
+                atelier,
+                curatenie,
+        };
+
+        // Bertram: profil complet, 34 de ore (pragul de certificat atins), 540 XP, nivel 4, streak 8
+        Activity impadurire = pastActivity(asmi, "Mediu", "Impadurire la Comana", now.minusWeeks(8), 6);
+        confirmWithRewards(bertram, impadurire, "6.00");
+        for (Activity a : history) {
+            confirmWithRewards(bertram, a, "4.00");
+        }
+
+        // activitate cu un singur loc liber, pentru mesajul "Nu mai sunt locuri"
+        LocalDateTime nextEvent = now.plusDays(5).withHour(17).withMinute(0);
+        Activity teatru = createActivity(asmi, "Cultura", "Seara de teatru pentru copii",
+                "Ajutam la organizarea unui spectacol pentru copii.", nextEvent, nextEvent.plusHours(3),
+                "Casa de Cultura a Studentilor", 2, "Nicio cerinta speciala.", ActivityStatus.PUBLICATA);
+        createEnrollment(bertram, teatru, now.minusDays(1));
+
+        // notificarile din istoric apar ca citite, ca in demo sa iasa in evidenta cele noi
+        for (Notification n : notificationRepository.findAll()) {
+            n.setRead(!n.getUser().getId().equals(bianca.getId()));
+        }
 
         System.out.println("Date demo create. Parola pentru toate conturile: " + PASSWORD);
     }
@@ -172,13 +220,27 @@ public class DemoDataSeeder implements CommandLineRunner {
         return attendanceRepository.save(a);
     }
 
-    private void confirmedAttendance(User user, Activity activity, LocalDateTime in, LocalDateTime out,
-                                     String hours, int xp) {
+    private Attendance confirmedAttendance(User user, Activity activity, LocalDateTime in, LocalDateTime out,
+                                           String hours, int xp) {
         Attendance a = createAttendance(createEnrollment(user, activity, in.minusDays(3)), in, out,
                 AttendanceStatus.CONFIRMATA);
         a.setConfirmed(true);
         a.setConfirmedHours(new BigDecimal(hours));
         a.setConfirmedAt(out.plusHours(1));
         a.setXpAwarded(xp);
+        return a;
+    }
+
+    private Activity pastActivity(Organization org, String cause, String title, LocalDateTime day, int hours) {
+        LocalDateTime start = day.withHour(10).withMinute(0);
+        return createActivity(org, cause, title, "Activitate incheiata.", start, start.plusHours(hours),
+                "Bucuresti", 20, null, ActivityStatus.FINALIZATA);
+    }
+
+    // prezenta confirmata, cu XP-ul, nivelul si insignele calculate de aplicatie;
+    // se apeleaza in ordine cronologica, ca streak-ul sa iasa corect
+    private void confirmWithRewards(User user, Activity activity, String hours) {
+        Attendance a = confirmedAttendance(user, activity, activity.getStartAt(), activity.getEndAt(), hours, 0);
+        gamificationService.onAttendanceConfirmed(a);
     }
 }

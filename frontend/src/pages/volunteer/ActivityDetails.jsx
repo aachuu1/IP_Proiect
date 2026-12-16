@@ -4,7 +4,7 @@ import { api } from '../../api.js';
 import { useAuth } from '../../auth.jsx';
 import Icon from '../../components/Icon.jsx';
 import { ActivityStatus, ErrorBox, Spinner } from '../../components/ui.jsx';
-import { fmtDateTime, fmtHours, fmtTime } from '../../format.js';
+import { fmtDateTime, fmtDuration, fmtHours, fmtTime } from '../../format.js';
 import { ATTENDANCE_STATUS } from '../../levels.js';
 
 export default function ActivityDetails() {
@@ -124,7 +124,7 @@ export default function ActivityDetails() {
               <p className="small mt-s">
                 Sosire: <strong>{fmtTime(my.checkInTime)}</strong>
                 {my.checkOutTime
-                  ? <> - Plecare: <strong>{fmtTime(my.checkOutTime)}</strong> - Durata: {fmtHours(my.durationHours)}</>
+                  ? <> - Plecare: <strong>{fmtTime(my.checkOutTime)}</strong> - Durata: {fmtDuration(my.durationHours)}</>
                   : <> - scaneaza din nou codul la plecare</>}
               </p>
               {my.status === 'CONFIRMATA' && (
