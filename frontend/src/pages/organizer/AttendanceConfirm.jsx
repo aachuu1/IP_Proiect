@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Avatar, ErrorBox, Spinner } from '../../components/ui.jsx';
-import { fmtDateTime, fmtHours, fmtTime, toInputValue } from '../../format.js';
+import { fmtDateTime, fmtDuration, fmtHours, fmtTime, toInputValue } from '../../format.js';
 import { ATTENDANCE_STATUS, REGISTRATION_LABEL } from '../../levels.js';
 
 // pagina organizatorului: confirma, respinge, corecteaza sau adauga manual prezentele
@@ -59,8 +59,8 @@ export default function AttendanceConfirm() {
     if (row.status !== 'DURATA_INSUFICIENTA' && row.durationHours) {
       suggested = String(Math.round(row.durationHours * 100) / 100);
     }
-    const input = window.prompt('Durata inregistrata pentru ' + row.userName + ' este ' + fmtHours(row.durationHours)
-      + '. Cate ore confirmi? (ex. 2.5)', suggested);
+    const input = window.prompt('Durata inregistrata pentru ' + row.userName + ' este ' + fmtDuration(row.durationHours)
+      + '. Cate ore confirmi? (ex. 2.5, iar 0.25 inseamna 15 minute)', suggested);
     if (input === null) return;
     const hours = Number(input.replace(',', '.'));
     run(() => api.post('/attendances/' + row.attendanceId + '/confirm', hours ? { hours } : {}),
@@ -158,7 +158,7 @@ export default function AttendanceConfirm() {
                   </td>
                   <td className="small">{fmtTime(r.checkInTime)}</td>
                   <td className="small">{fmtTime(r.checkOutTime)}</td>
-                  <td className="small">{fmtHours(r.durationHours)}</td>
+                  <td className="small">{fmtDuration(r.durationHours)}</td>
                   <td className="tiny">{REGISTRATION_LABEL[r.registrationType] || '-'}</td>
                   <td>
                     <span className={'status ' + color}>{label}</span>

@@ -155,7 +155,7 @@ export default function ActivityForm() {
 
         <div className="row between mt">
           {isEdit && status !== 'ANULATA' ? (
-            <button type="button" className="btn link" style={{ color: 'var(--red)' }} onClick={cancelActivity} disabled={saving}>
+            <button type="button" className="btn danger" onClick={cancelActivity} disabled={saving}>
               Anuleaza activitatea
             </button>
           ) : <span />}

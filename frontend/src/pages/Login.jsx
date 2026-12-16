@@ -4,6 +4,20 @@ import { homeFor, useAuth } from '../auth.jsx';
 import { ErrorBox } from '../components/ui.jsx';
 import AuthHero from './AuthHero.jsx';
 
+// conturile create de DemoDataSeeder, cate unul pentru fiecare scenariu
+const DEMO_ACCOUNTS = [
+  ['Voluntar', 'andreea@s.unibuc.ro'],
+  ['Organizator', 'asmi@impactxp.ro'],
+  ['Admin', 'admin@impactxp.ro'],
+  ['ProfilXP', 'bertram1@s.unibuc.ro'],
+  ['Voluntar nou', 'vlad@s.unibuc.ro'],
+  ['Check-in facut', 'mihai@s.unibuc.ro'],
+  ['Durata minima', 'daria@s.unibuc.ro'],
+  ['Fara scanare', 'ioana@s.unibuc.ro'],
+  ['Cerere in asteptare', 'elena@asmi.ro'],
+  ['Cerere respinsa', 'bianca@s.unibuc.ro'],
+];
+
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -54,11 +68,12 @@ export default function Login() {
           </p>
           <div className="tiny muted" style={{ textAlign: 'center' }}>
             Conturi demo (parola <code>Parola123!</code>):{' '}
-            <button type="button" className="btn link tiny" onClick={() => fillDemo('andreea@s.unibuc.ro')}>Voluntar</button>
-            {' · '}
-            <button type="button" className="btn link tiny" onClick={() => fillDemo('asmi@impactxp.ro')}>Organizator</button>
-            {' · '}
-            <button type="button" className="btn link tiny" onClick={() => fillDemo('admin@impactxp.ro')}>Admin</button>
+            {DEMO_ACCOUNTS.map(([label, demoEmail], i) => (
+              <span key={demoEmail}>
+                {i > 0 && ' · '}
+                <button type="button" className="btn link tiny" onClick={() => fillDemo(demoEmail)}>{label}</button>
+              </span>
+            ))}
           </div>
         </form>
       </div>
